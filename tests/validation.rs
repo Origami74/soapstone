@@ -212,6 +212,7 @@ fn descriptions() {
         ("tab\t", ValidationError::ControlCharacter(9)),
         ("esc\x1b[2J", ValidationError::ControlCharacter(27)),
         ("sep\u{2028}", ValidationError::ControlCharacter(0x2028)),
+        ("hidden\u{E0041}", ValidationError::Invisible),
         ("abc\u{202E}def", ValidationError::Bidi),
         ("abc\u{2066}def", ValidationError::Bidi),
         ("<b>bold</b>", ValidationError::RawHtml),

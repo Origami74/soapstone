@@ -3,9 +3,10 @@
 //! Escape sequences (CSI, OSC, DCS and friends, in 7- and 8-bit form) are
 //! removed, as are all control characters except newline and tab.
 //! Bidirectional controls are shown as `<U+202E>` so they cannot reorder what
-//! the reader sees.
+//! the reader sees, and so are the invisible tag characters, which could hide
+//! text meant for a language model.
 
-use crate::validate::is_bidi_control;
+use crate::validate::{is_bidi_control, is_tag_character};
 
 /// How a string-type escape sequence may end.
 #[derive(Clone, Copy)]
@@ -102,7 +103,7 @@ pub fn terminal(text: &str) -> String {
                 next
             }
             _ if c.is_control() => next,
-            _ if is_bidi_control(c) => {
+            _ if is_bidi_control(c) || is_tag_character(c) => {
                 out.push_str(&format!("<U+{:04X}>", u32::from(c)));
                 next
             }
@@ -145,6 +146,7 @@ mod tests {
             ("end\x1b", "end"),
             ("end\x1b[", "end"),
             ("x\u{202E}y", "x<U+202E>y"),
+            ("x\u{E0041}y", "x<U+E0041>y"),
         ] {
             assert_eq!(terminal(input), want, "{input:?}");
         }

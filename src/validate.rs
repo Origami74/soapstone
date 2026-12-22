@@ -54,6 +54,9 @@ pub enum ValidationError {
     /// A bidirectional control character where none is allowed.
     #[error("bidirectional control characters are not allowed here")]
     Bidi,
+    /// An invisible tag character where none is allowed.
+    #[error("invisible tag characters are not allowed here")]
+    Invisible,
     /// An empty description.
     #[error("description is empty")]
     EmptyDescription,
@@ -96,6 +99,12 @@ pub struct Body<'a> {
 /// True for the characters that embed, override or isolate text direction.
 pub fn is_bidi_control(c: char) -> bool {
     matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// True for the Unicode tag characters, which show as nothing to a person but
+/// can spell out text that a language model reads.
+pub fn is_tag_character(c: char) -> bool {
+    matches!(c, '\u{E0000}'..='\u{E007F}')
 }
 
 /// Normalises text to NFC. Clients do this before encrypting a note.
@@ -249,7 +258,7 @@ pub fn validate_box_name(name: &str) -> Result<(), ValidationError> {
 /// Validates a tag description and returns the form to store: NFC, trimmed.
 ///
 /// A description is a single line without control characters, bidirectional
-/// controls or raw HTML.
+/// controls, invisible tag characters or raw HTML.
 pub fn normalize_description(text: &str, max_chars: usize) -> Result<String, ValidationError> {
     let too_long = ValidationError::DescriptionTooLong { max: max_chars };
     // Refuse oversized input before doing any work on it.
@@ -259,6 +268,9 @@ pub fn normalize_description(text: &str, max_chars: usize) -> Result<String, Val
     for c in text.chars() {
         if is_bidi_control(c) {
             return Err(ValidationError::Bidi);
+        }
+        if is_tag_character(c) {
+            return Err(ValidationError::Invisible);
         }
         if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
             return Err(ValidationError::ControlCharacter(c.into()));

@@ -176,7 +176,8 @@ relay list, to the configured relays only.
   The format is documented in [`src/crypto.rs`](src/crypto.rs).
 - Validates every note and attachment on post: at most 256 KiB, UTF-8 in NFC,
   no control characters, no raw HTML, limited nesting. Bidirectional controls
-  are flagged in notes and refused in tag descriptions.
+  are flagged in notes and refused in tag descriptions, as are invisible
+  Unicode tag characters.
 - Keeps boxes, roles, tags, the note index and an audit log in SQLite. Note keys
   are encrypted with a master key from a file only its owner can read.
 - Fetches blobs by hash from the configured Blossom servers only, without
