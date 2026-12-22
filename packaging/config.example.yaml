@@ -1,0 +1,24 @@
+# Soapstone server configuration.
+# Every option is described in the README.
+
+database: /var/lib/soapstone/soapstone.db
+
+# The keys are not listed: the service gets them as the systemd credentials
+# master.key and server.key. To run the server without systemd, name the files
+# (mode 0600):
+# master_key_file: /path/to/master.key
+# server_key_file: /path/to/server.key
+
+# Relays to serve on. Replace these.
+relays:
+  - wss://relay.example.com
+
+# Blossom servers to fetch notes from. Clients must upload to one of them.
+blossom_servers:
+  - https://blossom.example.com
+
+# Who may create boxes, as npub or hex.
+admins: []
+
+# Publish ContextVM announcements to the relays above.
+announce: false

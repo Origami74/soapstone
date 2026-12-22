@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# Stopped, but left enabled or disabled as the operator had it, so that a
+# reinstall keeps the choice. Purge forgets it.
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl stop soapstone.service || true
+fi
+
+#DEBHELPER#

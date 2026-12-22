@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+fi
+
+# Purge removes the configuration only. Without the master key the database
+# cannot be read, so the keys and notes are left for the operator to delete.
+if [ "$1" = purge ]; then
+    rm -f /etc/soapstone/config.yaml \
+        /etc/systemd/system/multi-user.target.wants/soapstone.service
+    echo "soapstone: kept the keys in /etc/soapstone and the data in /var/lib/soapstone" >&2
+fi
+
+#DEBHELPER#

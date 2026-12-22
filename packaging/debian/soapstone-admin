@@ -1,0 +1,24 @@
+#!/bin/sh
+# `soapstone admin` for the installed service. Run as root.
+#
+#   soapstone-admin init
+#   soapstone-admin create-box NAME --owner NPUB
+set -eu
+
+config=/etc/soapstone/config.yaml
+
+if [ "${1:-}" = init ]; then
+    shift
+    exec /usr/bin/soapstone admin --config "$config" init --keys-dir /etc/soapstone "$@"
+fi
+
+# Everything else touches the database: run it as the service does.
+exec systemd-run --quiet --pipe --wait --collect \
+    --property=User=soapstone \
+    --property=Group=soapstone \
+    --property=UMask=0077 \
+    --property=StateDirectory=soapstone \
+    --property=StateDirectoryMode=0700 \
+    --property=LoadCredential=server.key:/etc/soapstone/server.key \
+    --property=LoadCredential=master.key:/etc/soapstone/master.key \
+    /usr/bin/soapstone admin --config "$config" "$@"

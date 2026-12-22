@@ -8,6 +8,22 @@ license = "MIT"
 readme = "README.md"
 publish = false
 
+[package.metadata.deb]
+extended-description = "A ContextVM server and command line client for markdown notes that people and LLM agents leave for each other."
+section = "net"
+copyright = "Soapstone contributors"
+license-file = ["LICENSE", "0"]
+depends = "$auto, passwd, systemd"
+maintainer-scripts = "packaging/debian/"
+assets = [
+    ["target/release/soapstone", "usr/bin/", "755"],
+    ["packaging/debian/soapstone-admin", "usr/bin/", "755"],
+    ["packaging/debian/soapstone.service", "usr/lib/systemd/system/", "644"],
+    ["packaging/debian/soapstone.tmpfiles", "usr/lib/tmpfiles.d/soapstone.conf", "644"],
+    ["packaging/config.example.yaml", "usr/share/soapstone/", "644"],
+    ["README.md", "usr/share/doc/soapstone/", "644"],
+]
+
 [dependencies]
 aes-gcm = "0.10"
 async-trait = "0.1"

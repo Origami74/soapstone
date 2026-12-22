@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    getent group soapstone >/dev/null || groupadd --system soapstone
+    getent passwd soapstone >/dev/null ||
+        useradd --system --gid soapstone --home-dir /var/lib/soapstone \
+            --no-create-home --shell /usr/sbin/nologin soapstone
+
+    systemd-tmpfiles --create soapstone.conf
+
+    # Seeded once, never overwritten: the operator owns it.
+    if [ ! -e /etc/soapstone/config.yaml ]; then
+        install -m 0640 -o root -g soapstone \
+            /usr/share/soapstone/config.example.yaml /etc/soapstone/config.yaml
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+    fi
+    if [ -z "$2" ]; then
+        # First install. The unit is started by the operator, after setup.
+        systemctl enable soapstone.service || true
+    elif [ -d /run/systemd/system ]; then
+        systemctl try-restart soapstone.service ||
+            echo "soapstone: the service did not restart; see journalctl -u soapstone" >&2
+    fi
+fi
+
+#DEBHELPER#

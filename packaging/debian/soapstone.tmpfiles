@@ -1,0 +1,2 @@
+d /etc/soapstone     0750 root      soapstone -
+d /var/lib/soapstone 0700 soapstone soapstone -
