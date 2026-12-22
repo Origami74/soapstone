@@ -8,6 +8,7 @@ use std::path::Path;
 use zeroize::Zeroizing;
 
 use crate::crypto::{KEY_LEN, random_bytes};
+use crate::keyfile::is_private;
 
 /// Why the master key file could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -44,13 +45,15 @@ impl MasterKey {
 
     /// Reads the key, refusing a file that group or others can access.
     pub fn load(path: &Path) -> Result<Self, MasterKeyError> {
+        Self::load_with(path, None)
+    }
+
+    /// Like [`MasterKey::load`], but a file in `credentials`, systemd's
+    /// `$CREDENTIALS_DIRECTORY`, may be group readable.
+    pub fn load_with(path: &Path, credentials: Option<&Path>) -> Result<Self, MasterKeyError> {
         let file = std::fs::File::open(path)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if file.metadata()?.permissions().mode() & 0o077 != 0 {
-                return Err(MasterKeyError::Permissions);
-            }
+        if !is_private(&file, path, credentials)? {
+            return Err(MasterKeyError::Permissions);
         }
         let mut text = Zeroizing::new(String::new());
         file.take(1024).read_to_string(&mut text)?;

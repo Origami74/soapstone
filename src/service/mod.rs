@@ -22,6 +22,7 @@
 mod ratelimit;
 
 use std::collections::{BTreeSet, HashSet};
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -154,8 +155,14 @@ impl Service {
     }
 
     /// Opens a service as configured, fetching over HTTP.
-    pub fn open(config: &Config) -> Result<Self> {
-        let master = MasterKey::load(&config.master_key_file).map_err(Error::internal)?;
+    /// `credentials` is systemd's `$CREDENTIALS_DIRECTORY`, if there is one.
+    pub fn open(config: &Config, credentials: Option<&Path>) -> Result<Self> {
+        let path = config.master_key_path(credentials).ok_or_else(|| {
+            Error::internal(std::io::Error::other(
+                "no master key: set master_key_file or pass the systemd credential master.key",
+            ))
+        })?;
+        let master = MasterKey::load_with(&path, credentials).map_err(Error::internal)?;
         let store = Store::open(&config.database, master)?;
         let fetcher = HttpBlossom::new(&config.blossom_servers, DEFAULT_TIMEOUT)?;
         Ok(Self::new(

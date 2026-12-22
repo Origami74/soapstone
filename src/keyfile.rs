@@ -1,6 +1,6 @@
-//! The server's secret key on disk.
+//! The server's secret keys on disk.
 //!
-//! It is never part of the configuration. It is a file only its owner can
+//! They are never part of the configuration. Each is a file only its owner can
 //! access, or a systemd credential.
 
 use std::fs::{File, OpenOptions};
@@ -12,6 +12,9 @@ use zeroize::Zeroizing;
 
 /// Name of the systemd credential used when no file is configured.
 pub const CREDENTIAL: &str = "server.key";
+
+/// Name of the systemd credential used when no master key file is configured.
+pub const MASTER_CREDENTIAL: &str = "master.key";
 
 /// Why the server key file could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -46,6 +49,17 @@ pub fn locate(
 /// makes it so for services that do not run as root.
 pub fn load(path: &Path, credentials: Option<&Path>) -> Result<Keys, KeyFileError> {
     let file = File::open(path)?;
+    if !is_private(&file, path, credentials)? {
+        return Err(KeyFileError::Permissions);
+    }
+    let mut text = Zeroizing::new(String::new());
+    file.take(1024).read_to_string(&mut text)?;
+    Keys::parse(text.trim()).map_err(|_| KeyFileError::Format)
+}
+
+/// Whether only those who may read the key in `file`, opened from `path`, can.
+/// A file in `credentials` may also be group readable.
+pub(crate) fn is_private(file: &File, path: &Path, credentials: Option<&Path>) -> io::Result<bool> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -56,13 +70,13 @@ pub fn load(path: &Path, credentials: Option<&Path>) -> Result<Keys, KeyFileErro
             )
         });
         let forbidden = if credential { 0o037 } else { 0o077 };
-        if file.metadata()?.permissions().mode() & forbidden != 0 {
-            return Err(KeyFileError::Permissions);
-        }
+        Ok(file.metadata()?.permissions().mode() & forbidden == 0)
     }
-    let mut text = Zeroizing::new(String::new());
-    file.take(1024).read_to_string(&mut text)?;
-    Keys::parse(text.trim()).map_err(|_| KeyFileError::Format)
+    #[cfg(not(unix))]
+    {
+        let _ = (file, path, credentials);
+        Ok(true)
+    }
 }
 
 /// Writes a new random key to `path`, mode 0600. Never replaces a file.

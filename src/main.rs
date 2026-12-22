@@ -46,7 +46,12 @@ enum Command {
 #[derive(Subcommand)]
 enum Admin {
     /// Create the master key and the server key, if missing.
-    Init,
+    Init {
+        /// Where to create `master.key` and `server.key`, for those the
+        /// configuration names no file for.
+        #[arg(long)]
+        keys_dir: Option<PathBuf>,
+    },
     /// Create a box and name its owners.
     CreateBox {
         /// Box name, matching [a-z0-9-]{1,32}.
@@ -94,31 +99,40 @@ async fn shutdown() {
     }
 }
 
+/// systemd's directory of credentials, when run with `LoadCredential=`.
+fn credentials() -> Option<PathBuf> {
+    std::env::var_os("CREDENTIALS_DIRECTORY").map(PathBuf::from)
+}
+
 fn admin(config: &Config, action: Admin) -> Result<(), Failure> {
     match action {
-        Admin::Init => {
-            let master = &config.master_key_file;
+        Admin::Init { keys_dir } => {
+            let file = |configured: &Option<PathBuf>, name: &str| {
+                configured
+                    .clone()
+                    .or_else(|| keys_dir.as_ref().map(|dir| dir.join(name)))
+                    .ok_or_else(|| format!("no place for {name}: pass --keys-dir"))
+            };
+            let master = file(&config.master_key_file, keyfile::MASTER_CREDENTIAL)?;
+            let server = file(&config.server_key_file, keyfile::CREDENTIAL)?;
             if master.exists() {
-                MasterKey::load(master)?;
+                MasterKey::load(&master)?;
                 println!("master key: kept {}", master.display());
             } else {
-                MasterKey::create(master)?;
+                MasterKey::create(&master)?;
                 println!("master key: created {}", master.display());
             }
-            let Some(path) = &config.server_key_file else {
-                return Err("set server_key_file to create a server key".into());
-            };
-            let keys = if path.exists() {
-                println!("server key: kept {}", path.display());
-                keyfile::load(path, None)?
+            let keys = if server.exists() {
+                println!("server key: kept {}", server.display());
+                keyfile::load(&server, None)?
             } else {
-                println!("server key: created {}", path.display());
-                keyfile::create(path)?
+                println!("server key: created {}", server.display());
+                keyfile::create(&server)?
             };
             println!("server: {}", keys.public_key().to_bech32()?);
         }
         Admin::CreateBox { name, owners } => {
-            Service::open(config)
+            Service::open(config, credentials().as_deref())
                 .and_then(|service| service.bootstrap_box(&name, &owners))
                 .map_err(|e| chain(&e))?;
             println!("created box {name}");
@@ -137,7 +151,7 @@ fn run(command: Command) -> Result<(), Failure> {
                 .with_env_filter(filter)
                 .with_writer(std::io::stderr)
                 .init();
-            let credentials = std::env::var_os("CREDENTIALS_DIRECTORY").map(PathBuf::from);
+            let credentials = credentials();
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()?

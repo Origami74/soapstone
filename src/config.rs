@@ -1,11 +1,12 @@
 //! Server configuration, in YAML.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use nostr::{PublicKey, RelayUrl};
 use serde::Deserialize;
 
 use crate::blob::parse_server;
+use crate::keyfile::MASTER_CREDENTIAL;
 use crate::model::npub;
 use crate::validate::{
     BodyRules, DEFAULT_MAX_BYTES, DEFAULT_MAX_DESCRIPTION_CHARS, DEFAULT_MAX_NESTING,
@@ -102,8 +103,10 @@ pub enum ConfigError {
 pub struct Config {
     /// SQLite database path.
     pub database: PathBuf,
-    /// Master key file, mode 0600.
-    pub master_key_file: PathBuf,
+    /// Master key file, mode 0600. Without it, the systemd credential
+    /// `master.key` is used.
+    #[serde(default)]
+    pub master_key_file: Option<PathBuf>,
     /// Server secret key file (nsec or hex), mode 0600. Without it, the
     /// systemd credential `server.key` is used.
     #[serde(default)]
@@ -126,6 +129,14 @@ pub struct Config {
 }
 
 impl Config {
+    /// The master key file: the configured one, else the credential in
+    /// `credentials`, which is systemd's `$CREDENTIALS_DIRECTORY`.
+    pub fn master_key_path(&self, credentials: Option<&Path>) -> Option<PathBuf> {
+        self.master_key_file
+            .clone()
+            .or_else(|| credentials.map(|dir| dir.join(MASTER_CREDENTIAL)))
+    }
+
     /// Parses and checks a YAML document.
     pub fn from_yaml(yaml: &str) -> Result<Self, ConfigError> {
         let config: Self = serde_yaml_ng::from_str(yaml)?;

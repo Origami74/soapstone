@@ -64,7 +64,7 @@ fn bootstraps_keys_and_the_first_box() {
             .success()
     );
 
-    let service = Service::open(&Config::from_yaml(&yaml).unwrap()).unwrap();
+    let service = Service::open(&Config::from_yaml(&yaml).unwrap(), None).unwrap();
     assert!(service.is_known(&owner).unwrap());
     let log = service.audit_log("project").unwrap();
     assert!(log.iter().all(|entry| entry.actor.is_none()));
@@ -93,4 +93,43 @@ fn the_server_key_must_be_private() {
         keyfile::locate(None, None),
         Err(KeyFileError::Unset)
     ));
+}
+
+#[test]
+fn keys_can_be_systemd_credentials() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name: &str| dir.path().join(name);
+    let config_path = path("config.yaml");
+    let yaml = format!("database: {}\nblossom_servers: []\n", path("db").display());
+    std::fs::write(&config_path, &yaml).unwrap();
+
+    assert!(!soapstone(&config_path, &["init"]).status.success());
+    let keys = path("keys");
+    std::fs::create_dir(&keys).unwrap();
+    let init = ["init", "--keys-dir", keys.to_str().unwrap()];
+    let first = soapstone(&config_path, &init);
+    assert!(first.status.success(), "{first:?}");
+    assert_eq!(mode(&keys.join("master.key")), 0o600);
+    assert_eq!(mode(&keys.join("server.key")), 0o600);
+
+    chmod(&keys.join("master.key"), 0o440);
+    let config = Config::from_yaml(&yaml).unwrap();
+    assert!(Service::open(&config, None).is_err());
+    assert!(Service::open(&config, Some(&keys)).is_ok());
+
+    let owner = Keys::generate().public_key().to_hex();
+    let created = Command::new(env!("CARGO_BIN_EXE_soapstone"))
+        .env("CREDENTIALS_DIRECTORY", &keys)
+        .args([
+            "admin",
+            "create-box",
+            "project",
+            "--owner",
+            &owner,
+            "--config",
+        ])
+        .arg(&config_path)
+        .output()
+        .unwrap();
+    assert!(created.status.success(), "{created:?}");
 }

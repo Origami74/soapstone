@@ -97,7 +97,8 @@ pub async fn serve(
     let path = keyfile::locate(config.server_key_file.as_deref(), credentials)?;
     let keys = keyfile::load(&path, credentials)?;
     let public_key = keys.public_key();
-    let service = Arc::new(Service::open(config).map_err(|e| ServeError::Service(chain(&e)))?);
+    let service =
+        Arc::new(Service::open(config, credentials).map_err(|e| ServeError::Service(chain(&e)))?);
     let transport = NostrServerTransport::new(
         keys,
         transport_config(service.clone(), config.relays.clone(), config.announce),
