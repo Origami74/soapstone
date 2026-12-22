@@ -1,7 +1,7 @@
 // Puts src/ into one self-contained index.html: a napplet is a single file.
 // Sources are ES modules; imports and `export` are stripped and the files are
 // joined in dependency order inside one function.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
 
@@ -23,5 +23,8 @@ export function build() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('index.html', import.meta.url), build());
+  // What `napplet deploy` publishes: the page and nothing else.
+  mkdirSync(new URL('dist/', import.meta.url), { recursive: true });
+  writeFileSync(new URL('dist/index.html', import.meta.url), build());
   console.log('wrote index.html');
 }

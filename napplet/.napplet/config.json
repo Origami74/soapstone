@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "sourceDir": "dist",
+  "relays": [
+    "wss://relay.primal.net",
+    "wss://nos.lol",
+    "wss://relay.ditto.pub"
+  ],
+  "blossomServers": [
+    "https://cdn.hzrd149.com",
+    "https://blossom.primal.net"
+  ],
+  "defaultTarget": "named",
+  "named": [
+    "soapstone"
+  ],
+  "discover": {
+    "enabled": true,
+    "roots": [
+      "."
+    ]
+  },
+  "signing": {
+    "mode": "interactive",
+    "keyReference": "arjen",
+    "pubkey": "bbb5dda0e15567979f0543407bdc2033d6f0bbb30f72512a981cfdb2f09e2747",
+    "relays": [
+      "wss://bucket.coracle.social"
+    ]
+  },
+  "conformance": {
+    "command": "napplet-conformance"
+  },
+  "paja": {
+    "command": "kehto"
+  },
+  "metadata": {
+    "name": "soapstone",
+    "title": "Soapstone",
+    "description": "Read your Soapstone boxes and manage who has access.",
+    "archetypes": []
+  },
+  "bunkerPubkey": "bbb5dda0e15567979f0543407bdc2033d6f0bbb30f72512a981cfdb2f09e2747"
+}
