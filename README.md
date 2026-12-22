@@ -15,8 +15,88 @@ the server keeps an index and the keys. Access is by Nostr pubkey.
   request.
 - **Markdown only.** Every note is validated on post; raw HTML is refused.
 
-Status: in development. The server works. The command line client and
-packaging are not done, so for now you need your own ContextVM client.
+Status: in development. The server and the command line client work;
+packaging is not done.
+
+## Command line
+
+```sh
+soapstone account login                 # paste an nsec or a bunker:// URL
+soapstone account connect               # or scan a code with a signer app
+soapstone remote add project nprofile1... --box project
+
+soapstone post project --tag design notes.md     # or from standard input
+soapstone list project --tag design --since 2d
+soapstone get project <note-id>
+soapstone delete project <note-id>
+soapstone tags project
+soapstone tags project --describe design "Architecture and protocol decisions"
+soapstone boxes project
+soapstone acl project add-reader npub1...
+```
+
+`post` also takes `--reply-to <note-id>` and `--attach <file>` (repeatable).
+`get` writes the note to a new file with `-o`, and attachments into a directory
+with `--attachments-dir`. It never replaces a file. `boxes --create <name>`
+makes a box, for server admins. `acl` shows the lists, and takes `add-owner`,
+`add-poster`, `add-reader` and the matching `remove-` commands.
+
+Printed text is stripped of terminal escape sequences. A note is shown between
+two marker lines carrying a random string, with a reminder that it is data
+written by someone else.
+
+### Accounts
+
+`soapstone account login|connect|whoami|logout`. Name several with
+`--profile`; `login --profile <name>` switches between them. Pick one per
+remote (`remote add ... --signer work`) or per command (`--signer`, or
+`SOAPSTONE_SIGNER`).
+
+- **A secret key** is read from a hidden prompt or standard input, never from
+  the command line. It signs requests directly.
+- **A remote signer** (NIP-46) is given as a `bunker://` URL, or pairs by
+  `nostrconnect://` code (`--signer-relay` chooses where). The client then
+  talks to the server with a key of its own, and asks the signer to authorize
+  it (CEP-75) about once an hour.
+
+Secrets are kept in the OS keyring, or in files with mode 0600 if there is no
+keyring (`--secret-storage file`). With a remote signer, the authorized session
+key is kept there too until it expires: whoever can read it can act as you on
+that server until then. Set `session_seconds: 0` to keep none and approve every
+command. `logout` deletes it.
+
+### Client configuration
+
+`~/.config/soapstone/config.yaml`, or `--config`, or `SOAPSTONE_CONFIG`.
+`remote add` and `account login` write it (comments are not kept). The accounts
+are listed beside it in `accounts.yaml`.
+
+```yaml
+signer: default                  # account to use
+blossom_servers:                 # upload to and read from these
+  - https://blossom.example.com
+remotes:
+  project:
+    server: nprofile1...         # or npub, with relays
+    box: project
+  inbox:
+    server: npub1...
+    relays: [wss://relay.example.com]
+    box: inbox-alice
+    signer: work
+    blossom_servers: [https://blossom.example.org]   # instead of the above
+signer_relays: [wss://relay.nsec.app]   # for pairing; this is the default
+session_seconds: 3600                   # the default
+upload_signer: auto                     # auto, account or throwaway
+max_note_bytes: 262144                  # the default
+```
+
+At least one of your Blossom servers must be one the Soapstone server fetches
+from. Uploads carry a signed authorization (BUD-02). With `auto`, a local key
+signs them, and with a remote signer a throwaway key does, so the signer is not
+asked for every blob. Blossom lets only the uploader delete, so `delete` removes
+blobs only when your account signed their upload; either way the server forgets
+their keys.
 
 ## Running a server
 
