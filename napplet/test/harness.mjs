@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from '../build.mjs';
 
-export const DOMAINS = ['cvm', 'identity', 'link', 'local', 'relay', 'resource', 'shell', 'theme'];
+export const DOMAINS = ['cvm', 'identity', 'link', 'local', 'relay', 'resource', 'shell', 'theme', 'upload'];
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,7 +43,16 @@ window.deliver = (message) => {
   }
   frame.contentWindow.postMessage(message, '*');
 };
-addEventListener('message', (e) => { if (e.source === frame.contentWindow) toNode(JSON.stringify(e.data)); });
+addEventListener('message', async (e) => {
+  if (e.source !== frame.contentWindow) return;
+  let data = e.data;
+  // As the shell does: an upload's bytes cross as base64.
+  if (data?.type === 'upload.upload') {
+    const bytes = new Uint8Array(await data.request.data.arrayBuffer());
+    data = { ...data, request: { ...data.request, data: undefined, dataBase64: btoa(String.fromCharCode(...bytes)) } };
+  }
+  toNode(JSON.stringify(data));
+});
 frame.srcdoc = ${JSON.stringify(srcdoc).replaceAll('<', '\\u003c')};
 document.body.appendChild(frame);
 </script>`;

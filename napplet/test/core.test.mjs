@@ -59,6 +59,16 @@ test('server settings', () => {
   assert.throws(() => core.blossomUrl('../x', []));
 });
 
+test('writing a note', async () => {
+  const sealed = await core.encryptNote('# Hi');
+  assert.equal(await core.decryptBlob(sealed.blob, sealed.sha256, sealed.key), '# Hi');
+  assert.deepEqual(core.checkDraft('a\r\nb', '#Human, design human'), { body: 'a\nb', tags: ['human', 'design'] });
+  assert.throws(() => core.checkDraft('  ', ''), /empty/);
+  assert.throws(() => core.checkDraft('a', 'no_underscore'), /a-z/);
+  assert.equal(core.httpsHost('https://b.example/x'), 'b.example');
+  assert.equal(core.httpsHost('blossom:sha256:ab'), '');
+});
+
 test('other people\'s text', () => {
   assert.equal(core.cleanLine('a\u202egnp.exe\nb\u0007\u200b'), 'agnp.exe b');
   assert.equal(core.cleanLine({ toString: () => 'x' }), '');

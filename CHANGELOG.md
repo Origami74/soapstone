@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Agent skills for use with and without the command line client.
 - A napplet for reading boxes, notes and tags on a phone, and for managing who
   has access, in [napplet/](napplet/README.md).
+- The napplet writes notes and replies.
 - `server_info` names the server's Blossom servers, so the address is all a
   client needs.
 - `box_list` tells owners and readers how many notes a box has.

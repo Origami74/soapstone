@@ -154,6 +154,8 @@ export function blossomUrl(sha, servers) {
   return `blossom:sha256:${sha}${hints ? `?${hints}` : ''}`;
 }
 
+const MAX_NOTE_BYTES = 256 * 1024;
+
 export async function sha256Hex(bytes) {
   return bytesToHex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)));
 }
@@ -176,6 +178,46 @@ export async function decryptBlob(blob, sha, keyHex) {
     raw.fill(0);
   }
   return new TextDecoder('utf-8', { fatal: true }).decode(plain);
+}
+
+/** The other direction of [decryptBlob]: a new key for every blob. */
+export async function encryptNote(text) {
+  const plain = new TextEncoder().encode(text);
+  if (plain.length > MAX_NOTE_BYTES) throw new Error('the note is too long (256 KiB at most)');
+  const { subtle } = globalThis.crypto;
+  const raw = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const nonce = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const key = await subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const sealed = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, plain));
+  const blob = new Uint8Array(13 + sealed.length);
+  blob[0] = 1;
+  blob.set(nonce, 1);
+  blob.set(sealed, 13);
+  const hex = bytesToHex(raw);
+  raw.fill(0);
+  return { blob, sha256: await sha256Hex(blob), key: hex };
+}
+
+/** A note and its tags as typed, ready to send. */
+export function checkDraft(text, tagText) {
+  const body = String(text ?? '').replace(/\r\n?/g, '\n').normalize('NFC');
+  if (!body.trim()) throw new Error('the note is empty');
+  const tags = [...new Set(String(tagText ?? '').toLowerCase().split(/[\s,#]+/).filter(Boolean))];
+  for (const tag of tags) {
+    if (!/^[a-z0-9-]{1,32}$/.test(tag)) throw new Error(`a tag is up to 32 of a-z, 0-9 and "-": ${tag.slice(0, 40)}`);
+  }
+  if (tags.length > 10) throw new Error('10 tags at most');
+  return { body, tags };
+}
+
+/** The host of an https URL, or ''. */
+export function httpsHost(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.host : '';
+  } catch {
+    return '';
+  }
 }
 
 // Controls, bidirectional overrides, invisible separators and Unicode tags.

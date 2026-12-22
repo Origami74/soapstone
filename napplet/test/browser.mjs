@@ -1,6 +1,7 @@
 // The whole app against a mock runtime and server, in the shell's sandbox.
 //   MYCO_DIR=/path/to/myco node test/browser.mjs      (SHOTS=dir for screenshots)
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { npubEncode } from '../src/core.js';
 import { openNapplet, sleep } from './harness.mjs';
@@ -37,13 +38,14 @@ const searchOnly = [profile(MALLORY, 'Alina\u202e')];
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 export function mockBackend() {
-  const state = { authorized: false, kept: [], calls: [], resources: [], acl: { owners: [ME], posters: [BOB], readers: [ALICE] } };
+  const state = { uploadHost: 'elsewhere.example', authorized: false, kept: [], calls: [], resources: [], acl: { owners: [ME], posters: [BOB], readers: [ALICE] } };
   const summary = (i) => ({ untrusted_data: { author: npubEncode(i % 2 ? BOB : ALICE), box: 'project', tags: [i % 2 ? 'design' : 'human'],
     note: { id: `n${i}`, reply_to: i === 1 ? 'n0' : null, created_at: 1790000000 + i, sha256: note.sha256, size: note.blob.length, bidi_warning: true } } });
   const npubs = (l) => l.map(npubEncode);
   const acl = () => ({ owners: npubs(state.acl.owners), posters: npubs(state.acl.posters), readers: npubs(state.acl.readers) });
   const hex = new Map([ME, ALICE, BOB, MALLORY].map((k) => [npubEncode(k), k]));
   const tools = {
+    note_post: () => ({ id: 'new', created_at: 1, bidi_warning: false }),
     server_info: () => ({ blossom_servers: ['https://blossom.example.com'] }),
     box_list: () => [{ name: 'project', roles: ['owner'], created_at: 1 }, { name: 'inbox', roles: ['poster'], created_at: 1 }],
     tag_list: () => ({ untrusted_data: { box: 'project', tags: [{ name: 'design', description: '<b>Decisions</b> about design', described_by: npubEncode(ALICE), owner: true, locked: true }, { name: 'human', description: null, described_by: null, owner: false, locked: false }] } }),
@@ -92,6 +94,12 @@ export function mockBackend() {
         const sha = /^blossom:sha256:([0-9a-f]{64})/.exec(msg.url)?.[1];
         if (sha) return reply({ blobBase64: Buffer.from(blobs.get(sha)).toString('base64'), mime: 'application/octet-stream' });
         return reply({ blobBase64: PNG, mime: 'image/png' });
+      }
+      case 'upload.upload': {
+        const bytes = Buffer.from(msg.request.dataBase64, 'base64');
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        blobs.set(sha256, bytes);
+        return reply({ result: { ok: true, status: 'complete', sha256, url: `https://${state.uploadHost}/${sha256}`, fallbackUrls: [] } });
       }
       case 'cvm.authorize':
         state.authorized = true;
@@ -178,6 +186,22 @@ async function main() {
     await app.escape();
     await app.sees('Load newer notes').catch(() => app.sees('All tags'));
     step('a hostile note renders as text, is decrypted, and loads nothing');
+
+    await app.click('✎ New note');
+    await app.type('textarea[aria-label=Note]', 'Written on the phone');
+    await app.click('Post');
+    await app.sees('add one of these to your Blossom servers');
+    assert.ok(!state.calls.some(([n]) => n === 'note_post'), 'posted a note the server cannot read');
+    state.uploadHost = 'blossom.example.com';
+    await app.click('design');
+    await shot('compose');
+    await app.click('Post');
+    await app.sees('All tags');
+    const [, posted] = state.calls.find(([n]) => n === 'note_post');
+    assert.deepEqual([posted.box, posted.tags], ['project', ['human', 'design']]);
+    assert.equal(posted.blob.key.length, 64);
+    assert.ok(!(await app.evaluate(`document.body.innerHTML.includes('${posted.blob.key}')`)));
+    step('a note is encrypted, uploaded and posted');
 
     await app.click('People');
     await app.sees('Owners (1)');

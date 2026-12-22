@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="napplet-id" content="soapstone">
-<meta name="napplet-requires" content="cvm identity relay resource">
+<meta name="napplet-requires" content="cvm identity relay resource upload">
 <meta name="napplet-optional" content="link local theme">
-<meta name="description" content="Read your Soapstone boxes and manage who has access.">
+<meta name="description" content="Read and write your Soapstone notes and manage who has access.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Soapstone</title>
 <style>
@@ -25,6 +25,8 @@ button:disabled { opacity: .45; }
 button.primary { background: var(--accent); color: var(--on); border-color: var(--accent); }
 button.danger { color: var(--danger); border-color: var(--danger); }
 button.quiet { margin: 8px 8px 0 0; }
+button.wide { display: block; width: 100%; margin: 8px 0; font-weight: 600; }
+button.chip.pick { min-height: 32px; padding: 2px 12px; margin: 0 6px 6px 0; }
 input[type="text"], textarea { width: 100%; }
 input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
 .row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; margin-bottom: 8px; }
@@ -246,6 +248,8 @@ function blossomUrl(sha, servers) {
   return `blossom:sha256:${sha}${hints ? `?${hints}` : ''}`;
 }
 
+const MAX_NOTE_BYTES = 256 * 1024;
+
 async function sha256Hex(bytes) {
   return bytesToHex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)));
 }
@@ -268,6 +272,46 @@ async function decryptBlob(blob, sha, keyHex) {
     raw.fill(0);
   }
   return new TextDecoder('utf-8', { fatal: true }).decode(plain);
+}
+
+/** The other direction of [decryptBlob]: a new key for every blob. */
+async function encryptNote(text) {
+  const plain = new TextEncoder().encode(text);
+  if (plain.length > MAX_NOTE_BYTES) throw new Error('the note is too long (256 KiB at most)');
+  const { subtle } = globalThis.crypto;
+  const raw = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const nonce = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const key = await subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const sealed = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, plain));
+  const blob = new Uint8Array(13 + sealed.length);
+  blob[0] = 1;
+  blob.set(nonce, 1);
+  blob.set(sealed, 13);
+  const hex = bytesToHex(raw);
+  raw.fill(0);
+  return { blob, sha256: await sha256Hex(blob), key: hex };
+}
+
+/** A note and its tags as typed, ready to send. */
+function checkDraft(text, tagText) {
+  const body = String(text ?? '').replace(/\r\n?/g, '\n').normalize('NFC');
+  if (!body.trim()) throw new Error('the note is empty');
+  const tags = [...new Set(String(tagText ?? '').toLowerCase().split(/[\s,#]+/).filter(Boolean))];
+  for (const tag of tags) {
+    if (!/^[a-z0-9-]{1,32}$/.test(tag)) throw new Error(`a tag is up to 32 of a-z, 0-9 and "-": ${tag.slice(0, 40)}`);
+  }
+  if (tags.length > 10) throw new Error('10 tags at most');
+  return { body, tags };
+}
+
+/** The host of an https URL, or ''. */
+function httpsHost(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.host : '';
+  } catch {
+    return '';
+  }
 }
 
 // Controls, bidirectional overrides, invisible separators and Unicode tags.
@@ -687,6 +731,27 @@ function renderMarkdown(tree, doc, onLink) {
 
 // Everything that goes through the shell: the Soapstone server over NAP-CVM,
 // note blobs, profiles and remembered settings. `napplet` is window.napplet.
+
+/**
+ * Encrypts, uploads and posts. The shell uploads to the user's own Blossom
+ * servers, so one of them must be a server Soapstone fetches from.
+ */
+async function postNote(napplet, client, { box, body, tags, replyTo }) {
+  if (!napplet.upload) throw new Error('this shell cannot upload, so notes cannot be written here');
+  const readable = advertisedBlossom((await client.call('server_info'))?.blossom_servers);
+  const { blob, sha256, key } = await encryptNote(body);
+  const type = 'application/octet-stream';
+  const sent = await napplet.upload.upload({ data: new Blob([blob], { type }), mimeType: type, rail: 'blossom' });
+  if (!sent?.ok) throw new Error(`the upload failed: ${String(sent?.error ?? 'no reason given').slice(0, 120)}`);
+  if (sent.sha256 !== sha256) throw new Error('the Blossom server stored something else');
+  const hosts = [sent.url, ...(sent.fallbackUrls ?? [])].map(httpsHost).filter(Boolean);
+  if (!hosts.some((h) => readable.includes(h))) {
+    throw new Error(`uploaded to ${hosts.join(', ') || 'nowhere'}, but the Soapstone server reads only from ${readable.join(', ')}: add one of these to your Blossom servers`);
+  }
+  const args = { box, blob: { sha256, key }, tags };
+  if (replyTo) args.reply_to = replyTo;
+  return client.call('note_post', args);
+}
 
 const SETTINGS_KIND = 30078;
 const SETTINGS_D = 'soapstone-napplet';
@@ -1158,7 +1223,10 @@ function startApp(napplet, doc, win) {
     const canRead = roles.includes('owner') || roles.includes('reader');
     const body = h('div', {});
     const tabs = h('div', { class: 'tabs', role: 'tablist' });
-    const node = h('div', { class: 'page' }, tabs, body);
+    const canPost = roles.includes('owner') || roles.includes('poster');
+    const write = (replyTo) => openCompose(box, { replyTo, tagList, posted: () => panes.Notes?.reload?.() });
+    const node = h('div', { class: 'page' },
+      canPost ? button('✎ New note', () => write(), 'primary wide') : null, tabs, body);
     let tagsPromise = null;
     const tagList = () => {
       tagsPromise ??= client.call('tag_list', { box }).then((r) => r.untrusted_data.tags).catch((e) => {
@@ -1217,7 +1285,7 @@ function startApp(napplet, doc, win) {
         if (mine !== generation) return;
         status.remove();
         const notes = result.notes.map((n) => n.untrusted_data);
-        for (const item of notes) list.appendChild(noteRow(box, item));
+        for (const item of notes) list.appendChild(noteRow(box, item, canPost ? write : null));
         profiles.need(notes.map((n) => hexOf(n.author)));
         if (!notes.length && after === undefined) list.appendChild(h('p', { class: 'muted' }, 'No notes here.'));
         if (result.next !== null && result.next !== undefined) {
@@ -1232,6 +1300,7 @@ function startApp(napplet, doc, win) {
       }
       clear(pane, h('div', { class: 'filters' }, tagSelect, timeSelect, button('Reload', reload)),
         h('p', { class: 'muted small' }, 'Oldest first.'), results);
+      pane.reload = reload;
       pane.showTag = (tag) => {
         filter.tag = tag;
         tagSelect.value = tag;
@@ -1420,12 +1489,61 @@ function startApp(napplet, doc, win) {
     select(canRead ? 'Notes' : 'Tags');
   }
 
+  // --- writing --------------------------------------------------------------
+
+  /** Unsent text, by box and note answered, so that "back" loses nothing. */
+  const drafts = new Map();
+
+  function openCompose(box, { replyTo, tagList, posted }) {
+    const slot = `${box} ${replyTo ?? ''}`;
+    const draft = drafts.get(slot) ?? { text: '', tags: 'human' };
+    drafts.set(slot, draft);
+    const text = h('textarea', { rows: 12, placeholder: 'Markdown', 'aria-label': 'Note', value: draft.text,
+      oninput: () => { draft.text = text.value; } });
+    const tags = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Tags', value: draft.tags,
+      oninput: () => { draft.tags = tags.value; } });
+    const known = h('div', {});
+    tagList().then((list) => {
+      for (const t of list) {
+        const add = h('button', { type: 'button', class: `${tagClass(t.name)} pick`, onclick: () => {
+          const have = tags.value.split(/[\s,]+/).filter(Boolean);
+          tags.value = (have.includes(t.name) ? have.filter((n) => n !== t.name) : [...have, t.name]).join(' ');
+          draft.tags = tags.value;
+        } }, cleanLine(t.name, 40));
+        known.appendChild(add);
+      }
+    }, () => {});
+    const status = h('div', {});
+    const send = button('Post', async () => {
+      send.disabled = true;
+      clear(status, h('p', { class: 'muted' }, 'Posting… your signer may ask to sign the upload.'));
+      try {
+        const checked = checkDraft(text.value, tags.value);
+        await postNote(napplet, client, { box, replyTo, ...checked });
+      } catch (error) {
+        send.disabled = false;
+        clear(status, errorBox(error));
+        return;
+      }
+      drafts.delete(slot);
+      text.value = '';
+      clear(status, h('p', { class: 'muted' }, 'Posted.'));
+      posted();
+      // Still on this page: return to where the note now is.
+      if (stack[stack.length - 1]?.node === node) back();
+    }, 'primary wide');
+    const node = h('div', { class: 'page' },
+      h('label', { class: 'field' }, h('span', {}, replyTo ? 'Your reply' : 'Your note'), text),
+      h('label', { class: 'field' }, h('span', {}, 'Tags'), tags), known, send, status);
+    push(`${replyTo ? 'Reply in' : 'New note in'} ${cleanLine(box, 64)}`, node);
+  }
+
   // --- one note -------------------------------------------------------------
 
-  function noteRow(box, item) {
+  function noteRow(box, item, write) {
     const author = hexOf(item.author);
     const { note } = item;
-    return h('button', { type: 'button', class: 'row note', onclick: () => openNote(box, note.id) },
+    return h('button', { type: 'button', class: 'row note', onclick: () => openNote(box, note.id, write) },
       author ? person(author) : null,
       h('span', { class: 'small muted' }, date(note.created_at), note.reply_to ? ' · reply' : '',
         ` · ${note.size} bytes`, note.bidi_warning ? ' · ⚠ hidden text direction' : ''),
@@ -1434,7 +1552,7 @@ function startApp(napplet, doc, win) {
 
   const noteBody = (text) => renderMarkdown(parseMarkdown(revealHidden(text)), doc, openLink);
 
-  function openNote(box, id) {
+  function openNote(box, id, write) {
     const body = h('div', {});
     push('Note', h('div', { class: 'page' }, body));
     load(body, async () => {
@@ -1448,10 +1566,11 @@ function startApp(napplet, doc, win) {
         author ? person(author) : null,
         h('p', { class: 'small muted' }, date(note.created_at)),
         h('p', {}, (data.tags ?? []).map((t) => h('span', { class: tagClass(t) }, cleanLine(t, 40)))),
-        note.reply_to ? button('In reply to an earlier note', () => openNote(box, note.reply_to), 'quiet') : null,
+        note.reply_to ? button('In reply to an earlier note', () => openNote(box, note.reply_to, write), 'quiet') : null,
         note.bidi_warning ? h('div', { class: 'error' }, 'This note has characters that change text direction. They are shown as ⟨U+…⟩.') : null,
         noteBody(text),
-        attachments);
+        attachments,
+        write ? button('Reply', () => write(id), 'quiet') : null);
     });
   }
 

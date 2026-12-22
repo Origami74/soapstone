@@ -11,7 +11,11 @@ people, found by name or npub.
 ## What the shell must provide
 
 A Myco build with ContextVM support (`cvm` with `authorize`, CEP-75), plus
-`identity`, `relay` and `resource`. `local`, `theme` and `link` are optional.
+`identity`, `relay`, `resource` and `upload`. `local`, `theme` and `link` are
+optional.
+
+To write notes, one of your own Blossom servers (the shell uploads there) must
+be one the Soapstone server fetches from.
 
 ## Using it
 

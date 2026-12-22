@@ -1,6 +1,27 @@
 // Everything that goes through the shell: the Soapstone server over NAP-CVM,
 // note blobs, profiles and remembered settings. `napplet` is window.napplet.
-import { blossomUrl, decryptBlob, isHex64, matchProfile, MAX_BLOB_BYTES, parseProfile, toolResult, ToolError } from './core.js';
+import { advertisedBlossom, blossomUrl, decryptBlob, encryptNote, httpsHost, isHex64, matchProfile, MAX_BLOB_BYTES, parseProfile, toolResult, ToolError } from './core.js';
+
+/**
+ * Encrypts, uploads and posts. The shell uploads to the user's own Blossom
+ * servers, so one of them must be a server Soapstone fetches from.
+ */
+export async function postNote(napplet, client, { box, body, tags, replyTo }) {
+  if (!napplet.upload) throw new Error('this shell cannot upload, so notes cannot be written here');
+  const readable = advertisedBlossom((await client.call('server_info'))?.blossom_servers);
+  const { blob, sha256, key } = await encryptNote(body);
+  const type = 'application/octet-stream';
+  const sent = await napplet.upload.upload({ data: new Blob([blob], { type }), mimeType: type, rail: 'blossom' });
+  if (!sent?.ok) throw new Error(`the upload failed: ${String(sent?.error ?? 'no reason given').slice(0, 120)}`);
+  if (sent.sha256 !== sha256) throw new Error('the Blossom server stored something else');
+  const hosts = [sent.url, ...(sent.fallbackUrls ?? [])].map(httpsHost).filter(Boolean);
+  if (!hosts.some((h) => readable.includes(h))) {
+    throw new Error(`uploaded to ${hosts.join(', ') || 'nowhere'}, but the Soapstone server reads only from ${readable.join(', ')}: add one of these to your Blossom servers`);
+  }
+  const args = { box, blob: { sha256, key }, tags };
+  if (replyTo) args.reply_to = replyTo;
+  return client.call('note_post', args);
+}
 
 export const SETTINGS_KIND = 30078;
 export const SETTINGS_D = 'soapstone-napplet';

@@ -1,7 +1,7 @@
 // The screens. Every string from the server or from Nostr goes in through
 // textContent (`h` makes text nodes), never as HTML.
-import { advertisedBlossom, cleanLine, isHex64, npubEncode, parseAcl, parseBlossomServers, parsePubkey, parseRelays, planAdd, planRemoval, revealHidden, ROLES, serverRef, shortNpub } from './core.js';
-import { loadSettings, PAGE_SIZE, profileStore, readBlob, saveSettings, soapstoneClient } from './client.js';
+import { advertisedBlossom, checkDraft, cleanLine, isHex64, npubEncode, parseAcl, parseBlossomServers, parsePubkey, parseRelays, planAdd, planRemoval, revealHidden, ROLES, serverRef, shortNpub } from './core.js';
+import { loadSettings, PAGE_SIZE, profileStore, readBlob, saveSettings, soapstoneClient, postNote } from './client.js';
 import { parseMarkdown, renderMarkdown } from './markdown.js';
 
 const DEFAULT_SEARCH_RELAYS = 'wss://relay.nostr.band\nwss://search.nos.today';
@@ -315,7 +315,10 @@ export function startApp(napplet, doc, win) {
     const canRead = roles.includes('owner') || roles.includes('reader');
     const body = h('div', {});
     const tabs = h('div', { class: 'tabs', role: 'tablist' });
-    const node = h('div', { class: 'page' }, tabs, body);
+    const canPost = roles.includes('owner') || roles.includes('poster');
+    const write = (replyTo) => openCompose(box, { replyTo, tagList, posted: () => panes.Notes?.reload?.() });
+    const node = h('div', { class: 'page' },
+      canPost ? button('✎ New note', () => write(), 'primary wide') : null, tabs, body);
     let tagsPromise = null;
     const tagList = () => {
       tagsPromise ??= client.call('tag_list', { box }).then((r) => r.untrusted_data.tags).catch((e) => {
@@ -374,7 +377,7 @@ export function startApp(napplet, doc, win) {
         if (mine !== generation) return;
         status.remove();
         const notes = result.notes.map((n) => n.untrusted_data);
-        for (const item of notes) list.appendChild(noteRow(box, item));
+        for (const item of notes) list.appendChild(noteRow(box, item, canPost ? write : null));
         profiles.need(notes.map((n) => hexOf(n.author)));
         if (!notes.length && after === undefined) list.appendChild(h('p', { class: 'muted' }, 'No notes here.'));
         if (result.next !== null && result.next !== undefined) {
@@ -389,6 +392,7 @@ export function startApp(napplet, doc, win) {
       }
       clear(pane, h('div', { class: 'filters' }, tagSelect, timeSelect, button('Reload', reload)),
         h('p', { class: 'muted small' }, 'Oldest first.'), results);
+      pane.reload = reload;
       pane.showTag = (tag) => {
         filter.tag = tag;
         tagSelect.value = tag;
@@ -577,12 +581,61 @@ export function startApp(napplet, doc, win) {
     select(canRead ? 'Notes' : 'Tags');
   }
 
+  // --- writing --------------------------------------------------------------
+
+  /** Unsent text, by box and note answered, so that "back" loses nothing. */
+  const drafts = new Map();
+
+  function openCompose(box, { replyTo, tagList, posted }) {
+    const slot = `${box} ${replyTo ?? ''}`;
+    const draft = drafts.get(slot) ?? { text: '', tags: 'human' };
+    drafts.set(slot, draft);
+    const text = h('textarea', { rows: 12, placeholder: 'Markdown', 'aria-label': 'Note', value: draft.text,
+      oninput: () => { draft.text = text.value; } });
+    const tags = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Tags', value: draft.tags,
+      oninput: () => { draft.tags = tags.value; } });
+    const known = h('div', {});
+    tagList().then((list) => {
+      for (const t of list) {
+        const add = h('button', { type: 'button', class: `${tagClass(t.name)} pick`, onclick: () => {
+          const have = tags.value.split(/[\s,]+/).filter(Boolean);
+          tags.value = (have.includes(t.name) ? have.filter((n) => n !== t.name) : [...have, t.name]).join(' ');
+          draft.tags = tags.value;
+        } }, cleanLine(t.name, 40));
+        known.appendChild(add);
+      }
+    }, () => {});
+    const status = h('div', {});
+    const send = button('Post', async () => {
+      send.disabled = true;
+      clear(status, h('p', { class: 'muted' }, 'Posting… your signer may ask to sign the upload.'));
+      try {
+        const checked = checkDraft(text.value, tags.value);
+        await postNote(napplet, client, { box, replyTo, ...checked });
+      } catch (error) {
+        send.disabled = false;
+        clear(status, errorBox(error));
+        return;
+      }
+      drafts.delete(slot);
+      text.value = '';
+      clear(status, h('p', { class: 'muted' }, 'Posted.'));
+      posted();
+      // Still on this page: return to where the note now is.
+      if (stack[stack.length - 1]?.node === node) back();
+    }, 'primary wide');
+    const node = h('div', { class: 'page' },
+      h('label', { class: 'field' }, h('span', {}, replyTo ? 'Your reply' : 'Your note'), text),
+      h('label', { class: 'field' }, h('span', {}, 'Tags'), tags), known, send, status);
+    push(`${replyTo ? 'Reply in' : 'New note in'} ${cleanLine(box, 64)}`, node);
+  }
+
   // --- one note -------------------------------------------------------------
 
-  function noteRow(box, item) {
+  function noteRow(box, item, write) {
     const author = hexOf(item.author);
     const { note } = item;
-    return h('button', { type: 'button', class: 'row note', onclick: () => openNote(box, note.id) },
+    return h('button', { type: 'button', class: 'row note', onclick: () => openNote(box, note.id, write) },
       author ? person(author) : null,
       h('span', { class: 'small muted' }, date(note.created_at), note.reply_to ? ' · reply' : '',
         ` · ${note.size} bytes`, note.bidi_warning ? ' · ⚠ hidden text direction' : ''),
@@ -591,7 +644,7 @@ export function startApp(napplet, doc, win) {
 
   const noteBody = (text) => renderMarkdown(parseMarkdown(revealHidden(text)), doc, openLink);
 
-  function openNote(box, id) {
+  function openNote(box, id, write) {
     const body = h('div', {});
     push('Note', h('div', { class: 'page' }, body));
     load(body, async () => {
@@ -605,10 +658,11 @@ export function startApp(napplet, doc, win) {
         author ? person(author) : null,
         h('p', { class: 'small muted' }, date(note.created_at)),
         h('p', {}, (data.tags ?? []).map((t) => h('span', { class: tagClass(t) }, cleanLine(t, 40)))),
-        note.reply_to ? button('In reply to an earlier note', () => openNote(box, note.reply_to), 'quiet') : null,
+        note.reply_to ? button('In reply to an earlier note', () => openNote(box, note.reply_to, write), 'quiet') : null,
         note.bidi_warning ? h('div', { class: 'error' }, 'This note has characters that change text direction. They are shown as ⟨U+…⟩.') : null,
         noteBody(text),
-        attachments);
+        attachments,
+        write ? button('Reply', () => write(id), 'quiet') : null);
     });
   }
 

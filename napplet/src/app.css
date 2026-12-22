@@ -14,6 +14,8 @@ button:disabled { opacity: .45; }
 button.primary { background: var(--accent); color: var(--on); border-color: var(--accent); }
 button.danger { color: var(--danger); border-color: var(--danger); }
 button.quiet { margin: 8px 8px 0 0; }
+button.wide { display: block; width: 100%; margin: 8px 0; font-weight: 600; }
+button.chip.pick { min-height: 32px; padding: 2px 12px; margin: 0 6px 6px 0; }
 input[type="text"], textarea { width: 100%; }
 input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
 .row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; margin-bottom: 8px; }
