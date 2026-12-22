@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soapstone</title>
+<style>
+:root { --bg: #fff; --fg: #0f172a; --muted: #64748b; --card: #f1f5f9; --line: #e2e8f0; --accent: #047857; --danger: #b91c1c; --on: #fff; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #f1f5f9; --muted: #94a3b8; --card: #111827; --line: #1f2937; --accent: #34d399; --danger: #f87171; --on: #000; color-scheme: dark; } }
+:root[data-theme="light"] { --bg: #fff; --fg: #0f172a; --muted: #64748b; --card: #f1f5f9; --line: #e2e8f0; --accent: #047857; --danger: #b91c1c; --on: #fff; color-scheme: light; }
+:root[data-theme="dark"] { --bg: #000; --fg: #f1f5f9; --muted: #94a3b8; --card: #111827; --line: #1f2937; --accent: #34d399; --danger: #f87171; --on: #000; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+h1 { flex: 1; margin: 0; font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h2 { font-size: 1rem; margin: 16px 0 8px; }
+.page { padding: 12px; max-width: 720px; margin: 0 auto; overflow-wrap: anywhere; }
+button, input, textarea, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 8px 12px; }
+button { cursor: pointer; }
+button:disabled { opacity: .45; }
+button.primary { background: var(--accent); color: var(--on); border-color: var(--accent); }
+button.danger { color: var(--danger); border-color: var(--danger); }
+button.quiet { margin: 8px 8px 0 0; }
+input[type="text"], textarea { width: 100%; }
+input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
+.row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; margin-bottom: 8px; }
+.title { font-weight: 600; }
+.card { background: var(--card); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.chip { display: inline-block; margin: 0 4px 2px 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: .75rem; font-weight: 400; color: var(--muted); }
+.chip.tag { color: var(--accent); }
+.name > .chip { margin-left: 6px; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.key { display: block; font-size: .75rem; color: var(--muted); font-family: ui-monospace, monospace; }
+.error { border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.error button { margin-left: 8px; }
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: block; font-weight: 600; }
+.field small { color: var(--muted); }
+.tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.tabs button { flex: 1; }
+.tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters select { flex: 1; min-width: 0; }
+.person { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.who { min-width: 0; }
+.name { display: block; font-weight: 600; }
+.avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--line); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.member { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+dialog { width: min(560px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; overflow-wrap: anywhere; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog .actions { margin-top: 12px; }
+.check { display: flex; align-items: center; gap: 8px; }
+.markdown h1 { white-space: normal; font-size: 1.4rem; margin: 16px 0 8px; }
+.markdown pre { background: var(--card); padding: 10px; border-radius: 8px; overflow-x: auto; overflow-wrap: normal; }
+.markdown code { font-family: ui-monospace, monospace; font-size: .9em; background: var(--card); border-radius: 4px; }
+.markdown blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.markdown .table { overflow-x: auto; }
+.markdown table { border-collapse: collapse; }
+.markdown th, .markdown td { border: 1px solid var(--line); padding: 4px 8px; }
+.markdown button.mdlink { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
+.url { color: var(--muted); font-size: .8em; }
+</style>
+</head>
+<body>
+<header id="header"></header>
+<main id="main"></main>
+<script>
+(() => {
+'use strict';
+// Pure logic: keys, server addresses, the note blob format, untrusted text,
+// profiles and the rules for changing who has access. No DOM, no shell.
+
+const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const GENERATORS = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+const ROLES = ['owner', 'poster', 'reader'];
+/** Far above the server's 256 KiB note limit; stops a runaway download. */
+const MAX_BLOB_BYTES = 1024 * 1024;
+
+function polymod(values) {
+  let chk = 1;
+  for (const v of values) {
+    const top = chk >>> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= GENERATORS[i];
+  }
+  return chk;
+}
+
+function hrpExpand(hrp) {
+  const codes = [...hrp].map((c) => c.charCodeAt(0));
+  return [...codes.map((c) => c >> 5), 0, ...codes.map((c) => c & 31)];
+}
+
+function convertBits(data, from, to, pad) {
+  let acc = 0;
+  let bits = 0;
+  const out = [];
+  const max = (1 << to) - 1;
+  for (const value of data) {
+    acc = ((acc << from) | value) & 0xffffff;
+    bits += from;
+    while (bits >= to) {
+      bits -= to;
+      out.push((acc >> bits) & max);
+    }
+  }
+  if (pad) {
+    if (bits) out.push((acc << (to - bits)) & max);
+  } else if (bits >= from || ((acc << (to - bits)) & max)) {
+    throw new Error('bad bech32 padding');
+  }
+  return out;
+}
+
+function bech32Encode(hrp, bytes) {
+  const words = convertBits(bytes, 8, 5, true);
+  const mod = polymod([...hrpExpand(hrp), ...words, 0, 0, 0, 0, 0, 0]) ^ 1;
+  const check = [0, 1, 2, 3, 4, 5].map((i) => (mod >> (5 * (5 - i))) & 31);
+  return hrp + '1' + [...words, ...check].map((w) => CHARSET[w]).join('');
+}
+
+function bech32Decode(text) {
+  if (typeof text !== 'string' || text.length > 2000) throw new Error('not bech32');
+  const lower = text.toLowerCase();
+  if (text !== lower && text !== text.toUpperCase()) throw new Error('mixed-case bech32');
+  const sep = lower.lastIndexOf('1');
+  if (sep < 1 || sep + 7 > lower.length) throw new Error('not bech32');
+  const hrp = lower.slice(0, sep);
+  const words = [...lower.slice(sep + 1)].map((c) => CHARSET.indexOf(c));
+  if (words.includes(-1) || polymod([...hrpExpand(hrp), ...words]) !== 1) {
+    throw new Error('bad checksum: check for a typo');
+  }
+  return { hrp, bytes: Uint8Array.from(convertBits(words.slice(0, -6), 5, 8, false)) };
+}
+
+function bytesToHex(bytes) {
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex) {
+  if (typeof hex !== 'string' || !/^([0-9a-fA-F]{2})*$/.test(hex)) throw new Error('not hex');
+  return Uint8Array.from({ length: hex.length / 2 }, (_, i) => parseInt(hex.substr(2 * i, 2), 16));
+}
+
+const isHex64 = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+const npubEncode = (hex) => bech32Encode('npub', hexToBytes(hex));
+
+function shortNpub(hex) {
+  const npub = npubEncode(hex);
+  return `${npub.slice(0, 12)}…${npub.slice(-6)}`;
+}
+
+/** `npub1…`, `nprofile1…` or 64 hex, with or without `nostr:`. */
+function parsePubkey(input) {
+  const text = String(input ?? '').trim().replace(/^nostr:/i, '');
+  if (/^[0-9a-fA-F]{64}$/.test(text)) return { pubkey: text.toLowerCase(), relays: [] };
+  const { hrp, bytes } = bech32Decode(text);
+  if (hrp === 'npub' && bytes.length === 32) return { pubkey: bytesToHex(bytes), relays: [] };
+  if (hrp !== 'nprofile') throw new Error(hrp === 'nsec' ? 'that is a SECRET key: never paste it' : 'expected an npub or nprofile');
+  let pubkey = null;
+  const relays = [];
+  for (let i = 0; i + 2 <= bytes.length; ) {
+    const type = bytes[i];
+    const value = bytes.subarray(i + 2, i + 2 + bytes[i + 1]);
+    if (value.length !== bytes[i + 1]) throw new Error('broken nprofile');
+    i += 2 + value.length;
+    if (type === 0 && value.length === 32) pubkey = bytesToHex(value);
+    if (type === 1) relays.push(new TextDecoder().decode(value));
+  }
+  if (!pubkey) throw new Error('nprofile without a key');
+  return { pubkey, relays };
+}
+
+function parseRelays(text) {
+  const out = [];
+  for (const line of String(text ?? '').split(/[\s,]+/).filter(Boolean)) {
+    let url;
+    try {
+      url = new URL(line);
+    } catch {
+      throw new Error(`not a relay URL: ${line}`);
+    }
+    if (url.protocol !== 'wss:' && url.protocol !== 'ws:') throw new Error(`a relay URL starts with wss://: ${line}`);
+    if (!out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
+function serverRef(address, relayText) {
+  const { pubkey, relays } = parsePubkey(address);
+  return { pubkey, relays: [...new Set([...relays, ...parseRelays(relayText)])].slice(0, 8) };
+}
+
+/** The shell's `xs=` hint takes an https host, without a path. */
+function parseBlossomServers(text) {
+  const out = [];
+  for (const item of String(text ?? '').split(/[\s,]+/).filter(Boolean)) {
+    const url = new URL(item.includes('://') ? item : `https://${item}`);
+    if (url.protocol !== 'https:') throw new Error(`the phone only fetches from https:// Blossom servers: ${item}`);
+    if (url.pathname !== '/' || url.search || url.username) throw new Error(`give just the host, without a path: ${item}`);
+    if (!out.includes(url.host)) out.push(url.host);
+  }
+  return out.slice(0, 4);
+}
+
+function blossomUrl(sha, servers) {
+  if (!isHex64(sha)) throw new Error('the note names no valid blob');
+  const hints = servers.map((s) => `xs=${encodeURIComponent(s)}`).join('&');
+  return `blossom:sha256:${sha}${hints ? `?${hints}` : ''}`;
+}
+
+async function sha256Hex(bytes) {
+  return bytesToHex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)));
+}
+
+/** Format: `0x01 | nonce(12) | AES-256-GCM ciphertext and tag`. */
+async function decryptBlob(blob, sha, keyHex) {
+  if (blob.length > MAX_BLOB_BYTES) throw new Error('the blob is too large');
+  if ((await sha256Hex(blob)) !== sha) throw new Error('the downloaded file is not the blob the note names');
+  if (blob.length < 29 || blob[0] !== 1) throw new Error('unknown note format');
+  const raw = hexToBytes(keyHex);
+  if (raw.length !== 32) throw new Error('bad note key');
+  const { subtle } = globalThis.crypto;
+  let plain;
+  try {
+    const key = await subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    plain = await subtle.decrypt({ name: 'AES-GCM', iv: blob.subarray(1, 13) }, key, blob.subarray(13));
+  } catch {
+    throw new Error('the note could not be decrypted');
+  } finally {
+    raw.fill(0);
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(plain);
+}
+
+// Controls, bidirectional overrides, invisible separators and Unicode tags.
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]|\udb40[\udc00-\udc7f]/g;
+
+/** Shows hidden characters as `⟨U+202E⟩`, for note text. */
+function revealHidden(text) {
+  return String(text)
+    .replace(/\r\n?/g, '\n')
+    .replace(HIDDEN, (c) => `⟨U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+}
+
+/** One line of someone else's text, for names, tags and labels. */
+function cleanLine(value, max = 80) {
+  if (typeof value !== 'string') return '';
+  const line = value.slice(0, max * 4).replace(HIDDEN, '').replace(/\s+/g, ' ').trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+function pictureUrl(value) {
+  if (typeof value !== 'string' || value.length > 2048) return '';
+  return /^(https:\/\/|blossom:)/i.test(value) ? value : '';
+}
+
+function parseProfile(event) {
+  let data;
+  try {
+    data = JSON.parse(event.content);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
+  const handle = cleanLine(data.name);
+  const name = cleanLine(data.display_name) || cleanLine(data.displayName) || handle;
+  return { name, handle, nip05: cleanLine(data.nip05), picture: pictureUrl(data.picture), at: event.created_at };
+}
+
+function matchProfile(profile, query) {
+  const q = query.toLowerCase();
+  return [profile.name, profile.handle, profile.nip05].some((v) => v.toLowerCase().includes(q));
+}
+
+/** Lists from `acl_get` or `acl_set`, as hex keys. */
+function parseAcl(result) {
+  const list = (items) => {
+    if (!Array.isArray(items)) throw new Error('the server sent no access lists');
+    return items.map((item) => parsePubkey(item).pubkey);
+  };
+  return { owner: list(result.owners), poster: list(result.posters), reader: list(result.readers) };
+}
+
+/**
+ * What removing `role` from `pubkey` means. `me` is the signed-in user.
+ * The server also keeps the last owner; this says why before asking.
+ */
+function planRemoval(acl, me, pubkey, role) {
+  if (!ROLES.includes(role) || !acl[role].includes(pubkey)) return { allowed: false, reason: 'They do not have that role any more.' };
+  if (role === 'owner' && acl.owner.filter((k) => k !== pubkey).length === 0) {
+    return { allowed: false, reason: 'This is the last owner. Add another owner first.' };
+  }
+  const self = pubkey === me;
+  const lastRole = ROLES.every((r) => r === role || !acl[r].includes(pubkey));
+  const effects = [];
+  if (self && role === 'owner') effects.push('You will no longer be able to manage this box.');
+  if (self && lastRole) effects.push('You will lose all access to this box.');
+  return { allowed: true, self, lastRole, effects, change: { remove: [{ pubkey: npubEncode(pubkey), role }] } };
+}
+
+function planAdd(acl, me, pubkey, role) {
+  if (!ROLES.includes(role) || !isHex64(pubkey)) return { allowed: false, reason: 'Pick a person and a role.' };
+  if (acl[role].includes(pubkey)) return { allowed: false, reason: `Already a ${role}.` };
+  return { allowed: true, confirm: role === 'owner', change: { add: [{ pubkey: npubEncode(pubkey), role }] } };
+}
+
+class ToolError extends Error {}
+
+/** The JSON a Soapstone tool returned, from an MCP `tools/call` result. */
+function toolResult(result) {
+  const text = result?.content?.find?.((c) => c?.type === 'text')?.text;
+  if (typeof text !== 'string') throw new ToolError('the server sent an empty answer');
+  if (result.isError) throw new ToolError(cleanLine(text, 200));
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ToolError('the server sent an unreadable answer');
+  }
+}
+
+// Markdown to DOM for text somebody else wrote.
+//
+// The parser makes a tree of plain objects; the renderer turns it into nodes
+// with createElement and textContent only. There is no HTML string anywhere,
+// so raw HTML in a note is shown as the text it is. Links and images never
+// load or navigate by themselves.
+
+const MAX_DEPTH = 8;
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([^`]*)$/;
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
+const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const QUOTE = /^ {0,3}>[ \t]?/;
+const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)])([ \t]+|$)/;
+const DIVIDER = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+
+function parseMarkdown(text) {
+  return blocks(String(text).replace(/\r\n?/g, '\n').split('\n'), 0);
+}
+
+const startsBlock = (line) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line);
+
+function blocks(lines, depth) {
+  if (depth > MAX_DEPTH) return [{ type: 'paragraph', children: [{ type: 'text', text: lines.join('\n') }] }];
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let m;
+    if (!line.trim()) {
+      i++;
+    } else if ((m = FENCE.exec(line))) {
+      const fence = m[1];
+      const body = [];
+      for (i++; i < lines.length; i++) {
+        const close = lines[i].trim();
+        if (close.startsWith(fence) && close === fence[0].repeat(close.length)) break;
+        body.push(lines[i]);
+      }
+      i++;
+      out.push({ type: 'code', text: body.join('\n') });
+    } else if (line.startsWith('    ')) {
+      const body = [];
+      while (i < lines.length && (lines[i].startsWith('    ') || !lines[i].trim())) body.push(lines[i++].slice(4));
+      while (body.length && !body[body.length - 1].trim()) body.pop();
+      out.push({ type: 'code', text: body.join('\n') });
+    } else if ((m = HEADING.exec(line))) {
+      out.push({ type: 'heading', level: m[1].length, children: inline(trimHashes(m[2] ?? ''), 0) });
+      i++;
+    } else if (RULE.test(line)) {
+      out.push({ type: 'rule' });
+      i++;
+    } else if (QUOTE.test(line)) {
+      const body = [];
+      while (i < lines.length && lines[i].trim() && (QUOTE.test(lines[i]) || !startsBlock(lines[i]))) body.push(lines[i++].replace(QUOTE, ''));
+      out.push({ type: 'quote', children: blocks(body, depth + 1) });
+    } else if ((m = ITEM.exec(line))) {
+      const ordered = /\d/.test(m[2]);
+      const list = { type: 'list', ordered, start: ordered ? parseInt(m[2], 10) : 1, items: [] };
+      while (i < lines.length && (m = ITEM.exec(lines[i])) && /\d/.test(m[2]) === ordered && !RULE.test(lines[i])) {
+        const indent = m[3].length > 4 || !m[3] ? m[1].length + m[2].length + 1 : m[0].length;
+        const body = [lines[i].slice(indent)];
+        for (i++; i < lines.length; i++) {
+          const next = lines[i];
+          const spaces = next.length - next.trimStart().length;
+          if (!next.trim()) {
+            // A blank line stays in the item only if indented text follows.
+            const after = lines[i + 1];
+            if (after === undefined || (after.trim() && after.length - after.trimStart().length < indent)) break;
+            body.push('');
+          } else if (spaces >= indent) body.push(next.slice(indent));
+          else if (!startsBlock(next) && body[body.length - 1]) body.push(next.trimStart());
+          else break;
+        }
+        let checked = null;
+        const task = /^\[([ xX])\][ \t]+/.exec(body[0]);
+        if (task) {
+          checked = task[1] !== ' ';
+          body[0] = body[0].slice(task[0].length);
+        }
+        list.items.push({ checked, children: blocks(body, depth + 1) });
+        while (i < lines.length && !lines[i].trim() && lines[i + 1] !== undefined && ITEM.test(lines[i + 1])) i++;
+      }
+      out.push(list);
+    } else if (line.includes('|') && lines[i + 1]?.includes('-') && DIVIDER.test(lines[i + 1])) {
+      const header = cells(line);
+      const rows = [];
+      for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes('|'); i++) rows.push(cells(lines[i]));
+      // Rows are cut or padded to the header, so a table cannot grow without bound.
+      const fit = (row) => header.map((_, c) => inline(row[c] ?? '', 0));
+      out.push({ type: 'table', header: header.map((c) => inline(c, 0)), rows: rows.map(fit) });
+    } else {
+      const body = [line];
+      for (i++; i < lines.length && lines[i].trim() && !startsBlock(lines[i]); i++) body.push(lines[i]);
+      out.push({ type: 'paragraph', children: inline(body.map((l) => l.trimStart()).join('\n'), 0) });
+    }
+  }
+  return out;
+}
+
+function trimHashes(text) {
+  let end = text.trimEnd().length;
+  let hashes = end;
+  while (hashes > 0 && text[hashes - 1] === '#') hashes--;
+  if (hashes === 0 || text[hashes - 1] === ' ') end = hashes;
+  return text.slice(0, end).trim();
+}
+
+function cells(line) {
+  let text = line.trim();
+  if (text.startsWith('|')) text = text.slice(1);
+  if (text.endsWith('|') && !text.endsWith('\\|')) text = text.slice(0, -1);
+  return text.split(/(?<!\\)\|/).slice(0, 32).map((c) => c.trim().replaceAll('\\|', '|'));
+}
+
+/** Matching `[`/`]` and `(`/`)` positions, found in one pass. */
+function pairs(text) {
+  const out = new Map();
+  const open = { '[': [], '(': [] };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\\') i++;
+    else if (c === '[' || c === '(') open[c].push(i);
+    else if (c === ']' && open['['].length) out.set(open['['].pop(), i);
+    else if (c === ')' && open['('].length) out.set(open['('].pop(), i);
+  }
+  return out;
+}
+
+function inline(text, depth) {
+  const out = [];
+  let plain = '';
+  const flush = () => {
+    if (plain) out.push({ type: 'text', text: plain });
+    plain = '';
+  };
+  const push = (node) => {
+    flush();
+    out.push(node);
+  };
+  if (depth > MAX_DEPTH) return text ? [{ type: 'text', text }] : [];
+  const match = pairs(text);
+  // A delimiter with no closer is not searched for again: keeps this linear.
+  const missing = new Set();
+  const find = (delimiter, from) => {
+    if (missing.has(delimiter)) return -1;
+    let at = from;
+    for (;;) {
+      at = text.indexOf(delimiter, at);
+      if (at < 0) {
+        missing.add(delimiter);
+        return -1;
+      }
+      const c = delimiter[0];
+      if (c === '`') {
+        // A code span closes with a run of exactly the same length.
+        let end = at;
+        while (text[end] === '`') end++;
+        if (end - at === delimiter.length) return at;
+        at = end;
+      } else if (!/\s/.test(text[at - 1]) && text[at - 1] !== '\\' && !(c === '_' && /\w/.test(text[at + delimiter.length] ?? '')) &&
+                 !(delimiter.length === 1 && (text[at + 1] === c || text[at - 1] === c))) {
+        return at;
+      } else at += 1;
+    }
+  };
+
+  for (let i = 0; i < text.length; ) {
+    const c = text[i];
+    let m;
+    if (c === '\\' && i + 1 < text.length && /[!-/:-@[-`{-~\n]/.test(text[i + 1])) {
+      if (text[i + 1] === '\n') push({ type: 'break' });
+      else plain += text[i + 1];
+      i += 2;
+    } else if (c === '\n') {
+      if (plain.endsWith('  ')) {
+        plain = plain.trimEnd();
+        push({ type: 'break' });
+      } else plain += ' ';
+      i++;
+    } else if (c === '`') {
+      let end = i;
+      while (text[end] === '`') end++;
+      const ticks = text.slice(i, end);
+      const close = find(ticks, end);
+      if (close < 0) plain += ticks;
+      else {
+        let code = text.slice(end, close).replaceAll('\n', ' ');
+        if (code.startsWith(' ') && code.endsWith(' ') && code.trim()) code = code.slice(1, -1);
+        push({ type: 'codespan', text: code });
+      }
+      i = close < 0 ? end : close + ticks.length;
+    } else if ((c === '[' || (c === '!' && text[i + 1] === '[')) && linkAt(text, match, c === '!' ? i + 1 : i)) {
+      const link = linkAt(text, match, c === '!' ? i + 1 : i);
+      if (c === '!') push({ type: 'image', url: link.url, alt: link.label });
+      else push({ type: 'link', url: link.url, children: inline(link.label, depth + 1) });
+      i = link.end;
+    } else if (c === '<' && (m = /^<((?:https?|mailto|nostr):[^\s<>]{1,2000})>/i.exec(text.slice(i, i + 2010)))) {
+      push({ type: 'link', url: m[1], children: [{ type: 'text', text: m[1] }] });
+      i += m[0].length;
+    } else if ((c === 'h' || c === 'H') && !/\w/.test(text[i - 1] ?? '') && (m = /^https?:\/\/[^\s<>"`]{1,2000}/i.exec(text.slice(i, i + 2010)))) {
+      let url = m[0];
+      while (/[.,:;!?'*_~)\]]$/.test(url)) url = url.slice(0, -1);
+      push({ type: 'link', url, children: [{ type: 'text', text: url }] });
+      i += url.length;
+    } else if (c === '&' && (m = /^&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/i.exec(text.slice(i, i + 12))) && entity(m[1]) !== null) {
+      plain += entity(m[1]);
+      i += m[0].length;
+    } else if (c === '*' || c === '_' || c === '~') {
+      let run = 1;
+      while (text[i + run] === c) run++;
+      const size = c === '~' ? 2 : Math.min(run, 2);
+      const delimiter = c.repeat(size);
+      const opens = run >= size && !/\s/.test(text[i + size] ?? ' ') && !(c === '_' && /\w/.test(text[i - 1] ?? ''));
+      const close = opens ? find(delimiter, i + size + 1) : -1;
+      if (close < 0) {
+        plain += text.slice(i, i + run);
+        i += run;
+      } else {
+        const type = c === '~' ? 'strike' : size === 2 ? 'strong' : 'emphasis';
+        push({ type, children: inline(text.slice(i + size, close), depth + 1) });
+        i = close + size;
+      }
+    } else {
+      plain += c;
+      i++;
+    }
+  }
+  flush();
+  return out;
+}
+
+function linkAt(text, match, open) {
+  const close = match.get(open);
+  if (close === undefined || text[close + 1] !== '(') return null;
+  const end = match.get(close + 1);
+  if (end === undefined || end - close > 2100) return null;
+  const inside = text.slice(close + 2, end).trim();
+  let url = inside.split(/\s+/)[0];
+  if (url.startsWith('<') && url.endsWith('>')) url = url.slice(1, -1);
+  return { label: text.slice(open + 1, close), url, end: end + 1 };
+}
+
+function entity(name) {
+  if (name[0] !== '#') return Object.prototype.hasOwnProperty.call(ENTITIES, name) ? ENTITIES[name] : null;
+  const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+  return code >= 32 && code <= 0x10ffff && !(code >= 0x7f && code < 0xa0) && !(code >= 0x200b && code <= 0x206f) && !(code >= 0xd800 && code < 0xe000)
+    ? String.fromCodePoint(code) : null;
+}
+
+/**
+ * Builds the nodes. `onLink(url)` is called only when the user taps a link or
+ * an image placeholder.
+ */
+function renderMarkdown(tree, doc, onLink) {
+  const el = (tag, text, className) => {
+    const node = doc.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const fill = (node, children) => {
+    for (const child of children) node.appendChild(build(child));
+    return node;
+  };
+  const link = (url, content, className) => {
+    const button = el('button', undefined, className);
+    button.type = 'button';
+    button.title = url;
+    button.addEventListener('click', () => onLink(url));
+    return fill(button, content);
+  };
+  function build(node) {
+    switch (node.type) {
+      case 'text': return doc.createTextNode(node.text);
+      case 'paragraph': return fill(el('p'), node.children);
+      case 'heading': return fill(el(`h${node.level}`), node.children);
+      case 'code': {
+        const pre = el('pre');
+        pre.appendChild(el('code', node.text));
+        return pre;
+      }
+      case 'codespan': return el('code', node.text);
+      case 'rule': return el('hr');
+      case 'break': return el('br');
+      case 'quote': return fill(el('blockquote'), node.children);
+      case 'emphasis': return fill(el('em'), node.children);
+      case 'strong': return fill(el('strong'), node.children);
+      case 'strike': return fill(el('del'), node.children);
+      case 'link': {
+        const shown = node.children.map((c) => c.text ?? '').join('');
+        const wrap = fill(el('span'), [{ type: 'anchor', url: node.url, children: node.children }]);
+        // Say where it goes when the label says something else.
+        if (shown !== node.url && node.url) wrap.appendChild(el('span', ` (${node.url})`, 'url'));
+        return wrap;
+      }
+      case 'anchor': return link(node.url, node.children.length ? node.children : [{ type: 'text', text: node.url }], 'mdlink');
+      case 'image': return link(node.url, [{ type: 'text', text: `[image not loaded: ${node.alt || 'no description'}] ${node.url}` }], 'mdlink image');
+      case 'list': {
+        const list = el(node.ordered ? 'ol' : 'ul');
+        if (node.ordered && node.start !== 1) list.setAttribute('start', String(node.start));
+        for (const item of node.items) {
+          const li = el('li');
+          if (item.checked !== null) li.appendChild(doc.createTextNode(item.checked ? '☑ ' : '☐ '));
+          const only = item.children.length === 1 && item.children[0].type === 'paragraph';
+          list.appendChild(fill(li, only ? item.children[0].children : item.children));
+        }
+        return list;
+      }
+      case 'table': {
+        const wrap = el('div', undefined, 'table');
+        const table = el('table');
+        const row = (cellsOf, tag) => {
+          const tr = el('tr');
+          for (const cell of cellsOf) tr.appendChild(fill(el(tag), cell));
+          table.appendChild(tr);
+        };
+        row(node.header, 'th');
+        for (const r of node.rows) row(r, 'td');
+        wrap.appendChild(table);
+        return wrap;
+      }
+      default: return doc.createTextNode('');
+    }
+  }
+  return fill(el('div', undefined, 'markdown'), tree);
+}
+
+// Everything that goes through the shell: the Soapstone server over NAP-CVM,
+// note blobs, profiles and remembered settings. `napplet` is window.napplet.
+
+const SETTINGS_KIND = 30078;
+const SETTINGS_D = 'soapstone-napplet';
+/** A large page does not fit in one Nostr event, and the shell has no oversized transfer. */
+const PAGE_SIZE = 20;
+const UNAUTHORIZED = -32044;
+
+function soapstoneClient(napplet, server) {
+  let authorizing = null;
+  let requestId = 0;
+
+  const authorize = () => {
+    authorizing ??= napplet.cvm.authorize(server).finally(() => { authorizing = null; });
+    return authorizing;
+  };
+
+  const send = (name, args) => napplet.cvm.request(
+    server,
+    { jsonrpc: '2.0', id: `soapstone-${++requestId}`, method: 'tools/call', params: { name, arguments: args } },
+    { timeoutMs: 45000 },
+  );
+
+  async function call(name, args = {}) {
+    let reply = await send(name, args);
+    if (reply?.error?.code === UNAUTHORIZED) {
+      // Refused before it ran, so sending it again is safe.
+      await authorize();
+      reply = await send(name, args);
+    }
+    if (!reply) throw new ToolError('no answer from the server');
+    if (reply.error) throw new ToolError(String(reply.error.message ?? 'the server refused the request').slice(0, 200));
+    return toolResult(reply.result);
+  }
+
+  return { call };
+}
+
+/** Fetches, checks and decrypts one blob. The key is not kept. */
+async function readBlob(napplet, ref, servers) {
+  const file = await napplet.resource.bytes(blossomUrl(ref.sha256, servers));
+  if (file.size > MAX_BLOB_BYTES) throw new Error('the blob is too large');
+  return decryptBlob(new Uint8Array(await file.arrayBuffer()), ref.sha256, ref.key);
+}
+
+async function loadSettings(napplet, me) {
+  if (!me || !napplet.relay) return null;
+  const found = await napplet.relay.query({ kinds: [SETTINGS_KIND], authors: [me], '#d': [SETTINGS_D], limit: 1 });
+  const events = found.map((item) => item.event ?? item)
+    .filter((e) => e.pubkey === me && e.kind === SETTINGS_KIND)
+    .sort((a, b) => b.created_at - a.created_at);
+  try {
+    const data = JSON.parse(events[0].content);
+    return typeof data?.address === 'string' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kept on this phone only (NAP-LOCAL): nothing is published. */
+async function saveSettings(napplet, settings) {
+  if (!napplet.local) throw new Error('this shell cannot keep settings');
+  const result = await napplet.local.publish({
+    kind: SETTINGS_KIND,
+    created_at: Math.floor(Date.now() / 1000),
+    tags: [['d', SETTINGS_D]],
+    content: JSON.stringify(settings),
+  });
+  if (!result.ok) throw new Error(result.error || 'the settings were not saved');
+}
+
+/**
+ * Kind 0 lookups. The local relay and the user's relays are asked first, then
+ * the search relays, through subscriptions so late answers still arrive.
+ */
+function profileStore(napplet, searchRelays, onChange) {
+  const known = new Map();
+  const asked = new Set();
+  let stopSearch = () => {};
+
+  function take(item) {
+    const event = item?.event ?? item;
+    if (event?.kind !== 0 || !isHex64(event.pubkey)) return null;
+    const profile = parseProfile(event);
+    if (!profile) return null;
+    const old = known.get(event.pubkey);
+    if (old && old.at >= profile.at) return event.pubkey;
+    known.set(event.pubkey, profile);
+    onChange(event.pubkey);
+    return event.pubkey;
+  }
+
+  /**
+   * Listens on the pool and each search relay for a few seconds. `stop` ends it
+   * early: the shell allows only 16 open streams.
+   */
+  function listen(filter, onEvent, ms) {
+    if (!napplet.relay?.subscribe) return { done: Promise.resolve(), stop() {} };
+    const subs = [undefined, ...searchRelays].map((relay) =>
+      napplet.relay.subscribe(filter, onEvent, () => {}, relay ? { relay } : undefined));
+    let finish;
+    let timer;
+    const done = new Promise((resolve) => { finish = resolve; });
+    const stop = () => {
+      clearTimeout(timer);
+      subs.splice(0).forEach((s) => s.close());
+      finish();
+    };
+    timer = setTimeout(stop, ms);
+    return { done, stop };
+  }
+
+  async function local(filter) {
+    try {
+      return await napplet.relay.query(filter);
+    } catch {
+      return [];
+    }
+  }
+
+  return {
+    get: (pubkey) => known.get(pubkey),
+
+    async need(pubkeys) {
+      const authors = [...new Set(pubkeys)].filter((k) => isHex64(k) && !asked.has(k)).slice(0, 200);
+      if (!authors.length || !napplet.relay) return;
+      authors.forEach((k) => asked.add(k));
+      (await local({ kinds: [0], authors })).forEach(take);
+      const missing = authors.filter((k) => !known.has(k));
+      if (missing.length) listen({ kinds: [0], authors: missing }, take, 6000);
+    },
+
+    /** Calls `onResults` with the matches so far, more than once. */
+    async search(query, onResults, ms = 5000) {
+      const hits = new Set();
+      const report = () => onResults([...hits].filter((k) => matchProfile(known.get(k), query)));
+      const add = (item) => {
+        const pubkey = take(item);
+        if (pubkey && !hits.has(pubkey)) {
+          hits.add(pubkey);
+          report();
+        }
+      };
+      for (const [pubkey, profile] of known) if (matchProfile(profile, query)) hits.add(pubkey);
+      report();
+      const filter = { kinds: [0], search: query, limit: 20 };
+      stopSearch();
+      const listening = listen(filter, add, ms);
+      stopSearch = listening.stop;
+      (await local(filter)).forEach(add);
+      await listening.done;
+      report();
+    },
+  };
+}
+
+// The screens. Every string from the server or from Nostr goes in through
+// textContent (`h` makes text nodes), never as HTML.
+
+const DEFAULT_SEARCH_RELAYS = 'wss://relay.nostr.band\nwss://search.nos.today';
+
+function startApp(napplet, doc, win) {
+  const header = doc.getElementById('header');
+  const main = doc.getElementById('main');
+  const stack = [];
+  let me = '';
+  let follows = new Set();
+  let settings = null;
+  let client = null;
+  let profiles = null;
+
+  function h(tag, props, ...children) {
+    const node = doc.createElement(tag);
+    for (const [key, value] of Object.entries(props ?? {})) {
+      if (value === undefined || value === false) continue;
+      if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else if (key === 'class') node.className = value;
+      else if (key === 'value') node.value = value;
+      else node.setAttribute(key, value === true ? '' : String(value));
+    }
+    for (const child of children.flat(Infinity)) {
+      if (child === null || child === undefined || child === false) continue;
+      node.appendChild(typeof child === 'object' ? child : doc.createTextNode(String(child)));
+    }
+    return node;
+  }
+  const button = (label, onclick, className = '') => h('button', { type: 'button', class: className, onclick }, label);
+  const clear = (node, ...children) => {
+    node.textContent = '';
+    for (const c of children.flat(Infinity)) if (c) node.appendChild(c);
+  };
+  const errorBox = (error, retry) => h('div', { class: 'error', role: 'alert' },
+    cleanLine(String(error?.message ?? error), 300), retry ? button('Try again', retry) : null);
+  const date = (seconds) => new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  /** Fills `target` from `work`, with a waiting line and a retry on failure. */
+  async function load(target, work) {
+    clear(target, h('p', { class: 'muted' }, 'Loading…'));
+    try {
+      const content = await work();
+      clear(target, content);
+    } catch (error) {
+      clear(target, errorBox(error, () => load(target, work)));
+    }
+  }
+
+  // --- navigation -----------------------------------------------------------
+
+  function show() {
+    const top = stack[stack.length - 1];
+    clear(header,
+      stack.length > 1 ? button('‹ Back', back, 'back') : null,
+      h('h1', {}, top.title),
+      top.settings ? null : button('⚙', openSettings, 'gear'));
+    header.querySelector('.gear')?.setAttribute('aria-label', 'Settings');
+    clear(main, top.node);
+    win.scrollTo(0, top.scroll ?? 0);
+  }
+  function push(title, node, extra = {}) {
+    if (stack.length) stack[stack.length - 1].scroll = win.scrollY;
+    stack.push({ title, node, ...extra });
+    show();
+  }
+  function back() {
+    if (stack.length < 2) return;
+    stack.pop();
+    show();
+  }
+  function reset(title, node, extra) {
+    stack.length = 0;
+    push(title, node, extra);
+  }
+  // Myco sends the back gesture as Escape; unhandled means "leave the app".
+  doc.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || doc.querySelector('dialog[open]') || stack.length < 2) return;
+    event.preventDefault();
+    back();
+  });
+
+  // --- people ---------------------------------------------------------------
+
+  const avatars = new Map();
+  const avatarQueue = [];
+  let avatarsRunning = 0;
+  let avatarsStarted = 0;
+
+  function avatarUrl(url) {
+    let pending = avatars.get(url);
+    if (!pending) {
+      // The shell allows 60 https fetches a minute; leave room for notes.
+      if (avatarsStarted >= 100 || !napplet.resource) return Promise.resolve('');
+      avatarsStarted++;
+      pending = new Promise((done) => {
+        avatarQueue.push(async () => {
+          try {
+            const blob = await napplet.resource.bytes(url);
+            done(/^image\/(png|jpeg|gif|webp)$/.test(blob.type) && blob.size < 4e6 ? URL.createObjectURL(blob) : '');
+          } catch {
+            done('');
+          }
+        });
+        pumpAvatars();
+      });
+      avatars.set(url, pending);
+    }
+    return pending;
+  }
+  function pumpAvatars() {
+    while (avatarsRunning < 3 && avatarQueue.length) {
+      avatarsRunning++;
+      avatarQueue.shift()().finally(() => {
+        avatarsRunning--;
+        pumpAvatars();
+      });
+    }
+  }
+
+  function fillPerson(node, pubkey) {
+    const profile = profiles?.get(pubkey);
+    const name = profile?.name || 'Unnamed';
+    const face = h('span', { class: 'avatar', 'aria-hidden': 'true' }, [...name][0].toUpperCase());
+    if (profile?.picture) {
+      avatarUrl(profile.picture).then((src) => {
+        if (src) clear(face, h('img', { src, alt: '' }));
+      });
+    }
+    const tags = [pubkey === me ? 'you' : null, follows.has(pubkey) ? 'you follow' : null].filter(Boolean);
+    // The key is always shown: anyone can take anyone's name.
+    clear(node, face, h('span', { class: 'who' },
+      h('span', { class: 'name' }, name, tags.map((t) => h('span', { class: 'chip' }, t))),
+      h('span', { class: 'key' }, profile?.nip05 ? `${profile.nip05} · ` : '', shortNpub(pubkey))));
+  }
+  // Profiles arrive late, also for screens that are not attached right now.
+  const chips = new Map();
+  function person(pubkey) {
+    const node = h('span', { class: 'person', 'data-pubkey': pubkey });
+    fillPerson(node, pubkey);
+    if (!chips.has(pubkey)) chips.set(pubkey, new Set());
+    chips.get(pubkey).add(new WeakRef(node));
+    return node;
+  }
+  function refreshPerson(pubkey) {
+    for (const ref of chips.get(pubkey) ?? []) {
+      const node = ref.deref();
+      if (node) fillPerson(node, pubkey);
+      else chips.get(pubkey).delete(ref);
+    }
+  }
+  const hexOf = (npub) => {
+    try {
+      return parsePubkey(npub).pubkey;
+    } catch {
+      return '';
+    }
+  };
+
+  // --- dialogs (the sandbox has no confirm() and no form submission) --------
+
+  function dialog(build) {
+    return new Promise((resolve) => {
+      let result = false;
+      const node = h('dialog', {});
+      const close = (value) => {
+        result = value;
+        node.close();
+      };
+      node.addEventListener('close', () => {
+        node.remove();
+        resolve(result);
+      });
+      clear(node, build(close));
+      doc.body.appendChild(node);
+      node.showModal();
+    });
+  }
+
+  function confirmAction({ title, lines, confirmLabel, danger, acknowledge }) {
+    return dialog((close) => {
+      const ok = button(confirmLabel, () => close(true), danger ? 'danger' : 'primary');
+      let check = null;
+      if (acknowledge) {
+        const box = h('input', { type: 'checkbox', onchange: () => { ok.disabled = !box.checked; } });
+        ok.disabled = true;
+        check = h('label', { class: 'check' }, box, acknowledge);
+      }
+      return [h('h2', {}, title), lines.map((l) => h('p', { class: 'wrap' }, l)), check,
+        h('div', { class: 'actions' }, button('Cancel', () => close(false)), ok)];
+    });
+  }
+
+  function openLink(url) {
+    const clean = cleanLine(url, 2000);
+    const web = /^https?:\/\//i.test(clean);
+    confirmAction({
+      title: web ? 'Open this link?' : 'Link',
+      lines: ['Someone else wrote this link. It goes to:', clean],
+      confirmLabel: web ? 'Open in browser' : 'Copy',
+    }).then(async (yes) => {
+      if (!yes) return;
+      if (web && napplet.link) await napplet.link.open(clean);
+      else await win.navigator.clipboard?.writeText(clean);
+    }).catch(() => {});
+  }
+
+  // --- settings -------------------------------------------------------------
+
+  function openSettings() {
+    const field = (label, help, control) => h('label', { class: 'field' }, h('span', {}, label), control, h('small', {}, help));
+    const address = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'nprofile1… or npub1…', value: settings?.address ?? '' });
+    const relays = h('textarea', { rows: 2, autocapitalize: 'none', spellcheck: 'false', placeholder: 'wss://relay.example.com', value: settings?.relays ?? '' });
+    const blossom = h('textarea', { rows: 2, autocapitalize: 'none', spellcheck: 'false', placeholder: 'blossom.example.com', value: settings?.blossom ?? '' });
+    const search = h('textarea', { rows: 3, autocapitalize: 'none', spellcheck: 'false', value: settings?.search ?? DEFAULT_SEARCH_RELAYS });
+    const status = h('div', {});
+    const save = button('Save and connect', async () => {
+      const next = { address: address.value.trim(), relays: relays.value.trim(), blossom: blossom.value.trim(), search: search.value.trim() };
+      try {
+        check(next);
+      } catch (error) {
+        clear(status, errorBox(error));
+        return;
+      }
+      save.disabled = true;
+      clear(status, h('p', { class: 'muted' }, 'Saving…'));
+      try {
+        await saveSettings(napplet, next);
+      } catch (error) {
+        await confirmAction({ title: 'Not remembered', lines: [`These settings work until you close the app: ${cleanLine(error.message, 200)}`], confirmLabel: 'Continue' });
+      }
+      connect(next);
+    }, 'primary');
+    const node = h('div', { class: 'page' },
+      field('Server address', 'Ask whoever runs your Soapstone server.', address),
+      field('Server relays', 'One per line. Not needed with an nprofile.', relays),
+      field('Blossom servers', 'Where the server keeps notes. https only.', blossom),
+      field('Search relays', 'For finding people by name (NIP-50). What you type, and the keys of people shown, are sent to them.', search),
+      save, status);
+    if (stack.length) push('Settings', node, { settings: true });
+    else reset('Settings', node, { settings: true });
+  }
+
+  function check(values) {
+    const server = serverRef(values.address, values.relays);
+    const blossom = parseBlossomServers(values.blossom);
+    const search = parseRelays(values.search).slice(0, 3);
+    return { server, blossom, search };
+  }
+
+  function connect(values) {
+    const parsed = check(values);
+    settings = { ...values, parsed };
+    client = soapstoneClient(napplet, parsed.server);
+    profiles = profileStore(napplet, parsed.search, refreshPerson);
+    openBoxes();
+  }
+
+  // --- boxes ----------------------------------------------------------------
+
+  function openBoxes() {
+    const list = h('div', {});
+    const node = h('div', { class: 'page' }, list);
+    reset('Boxes', node);
+    const work = async () => {
+      const boxes = await client.call('box_list');
+      const rows = boxes.map((box) => {
+        const roles = (box.roles ?? []).filter((r) => ROLES.includes(r));
+        const name = cleanLine(box.name, 64);
+        return h('button', { type: 'button', class: 'row', onclick: () => openBox(box.name, roles) },
+          h('span', { class: 'title' }, name), h('span', {}, roles.map((r) => h('span', { class: 'chip' }, r))));
+      });
+      return h('div', {}, rows.length ? rows : h('p', { class: 'muted' }, 'You have no role in any box on this server. Give an owner your npub:'),
+        rows.length ? null : h('p', { class: 'wrap key' }, me ? npubEncode(me) : '(not signed in)'),
+        button('Reload', () => load(list, work), 'quiet'));
+    };
+    load(list, work);
+  }
+
+  // --- one box --------------------------------------------------------------
+
+  function openBox(box, roles) {
+    const canRead = roles.includes('owner') || roles.includes('reader');
+    const body = h('div', {});
+    const tabs = h('div', { class: 'tabs', role: 'tablist' });
+    const node = h('div', { class: 'page' }, tabs, body);
+    let tagsPromise = null;
+    const tagList = () => {
+      tagsPromise ??= client.call('tag_list', { box }).then((r) => r.untrusted_data.tags).catch((e) => {
+        tagsPromise = null;
+        throw e;
+      });
+      return tagsPromise;
+    };
+    const panes = {};
+    const filter = { tag: '', days: 0 };
+
+    function select(name) {
+      for (const b of tabs.children) b.setAttribute('aria-selected', String(b.textContent === name));
+      if (!panes[name]) {
+        panes[name] = h('div', {});
+        if (name === 'Notes') notesPane(panes[name]);
+        if (name === 'Tags') tagsPane(panes[name]);
+        if (name === 'People') peoplePane(panes[name]);
+      }
+      clear(body, panes[name]);
+    }
+    for (const name of ['Notes', 'Tags', 'People']) {
+      tabs.appendChild(h('button', { type: 'button', role: 'tab', onclick: () => select(name) }, name));
+    }
+
+    function notesPane(pane) {
+      if (!canRead) {
+        clear(pane, h('p', { class: 'muted' }, 'You can post to this box, but only owners and readers can read it.'));
+        return;
+      }
+      const tagSelect = h('select', { 'aria-label': 'Tag', onchange: () => { filter.tag = tagSelect.value; reload(); } },
+        h('option', { value: '' }, 'All tags'));
+      const timeSelect = h('select', { 'aria-label': 'Time', onchange: () => { filter.days = Number(timeSelect.value); reload(); } },
+        [[0, 'All time'], [1, 'Last day'], [7, 'Last week'], [30, 'Last month']].map(([v, l]) => h('option', { value: v }, l)));
+      tagList().then((tags) => {
+        for (const t of tags) tagSelect.appendChild(h('option', { value: t.name }, cleanLine(t.name, 40)));
+        tagSelect.value = filter.tag;
+      }, () => {});
+      const results = h('div', {});
+      let generation = 0;
+
+      async function page(list, after, mine) {
+        const status = h('div', {}, h('p', { class: 'muted' }, 'Loading…'));
+        list.appendChild(status);
+        const args = { box, limit: PAGE_SIZE };
+        if (filter.tag) args.tag = filter.tag;
+        if (filter.days) args.since = Math.floor(Date.now() / 1000) - filter.days * 86400;
+        if (after !== undefined) args.after = after;
+        let result;
+        try {
+          result = await client.call('note_list', args);
+        } catch (error) {
+          clear(status, errorBox(error, () => { status.remove(); page(list, after, mine); }));
+          return;
+        }
+        if (mine !== generation) return;
+        status.remove();
+        const notes = result.notes.map((n) => n.untrusted_data);
+        for (const item of notes) list.appendChild(noteRow(box, item));
+        profiles.need(notes.map((n) => hexOf(n.author)));
+        if (!notes.length && after === undefined) list.appendChild(h('p', { class: 'muted' }, 'No notes here.'));
+        if (result.next !== null && result.next !== undefined) {
+          const more = button('Load newer notes', () => { more.remove(); page(list, result.next, mine); }, 'quiet');
+          list.appendChild(more);
+        }
+      }
+      function reload() {
+        const list = h('div', {});
+        clear(results, list);
+        page(list, undefined, ++generation);
+      }
+      clear(pane, h('div', { class: 'filters' }, tagSelect, timeSelect, button('Reload', reload)),
+        h('p', { class: 'muted small' }, 'Oldest first.'), results);
+      pane.showTag = (tag) => {
+        filter.tag = tag;
+        tagSelect.value = tag;
+        reload();
+      };
+      reload();
+    }
+
+    function tagsPane(pane) {
+      load(pane, async () => {
+        tagsPromise = null;
+        const tags = await tagList();
+        profiles.need(tags.map((t) => hexOf(t.described_by)).filter(Boolean));
+        if (!tags.length) return h('p', { class: 'muted' }, 'No tags yet.');
+        return h('div', {}, tags.map((t) => {
+          const by = hexOf(t.described_by);
+          return h('div', { class: 'card' },
+            h('div', {}, h('span', { class: 'chip tag' }, cleanLine(t.name, 40)), t.locked ? h('span', { class: 'chip' }, 'locked by owner') : null),
+            h('p', { class: 'wrap' }, t.description ? revealHidden(t.description).slice(0, 2000) : 'No description.'),
+            by ? h('div', { class: 'small' }, 'Described by', person(by)) : null,
+            canRead ? button('Show notes', () => {
+              filter.tag = t.name;
+              const notes = panes.Notes;
+              select('Notes');
+              notes?.showTag(t.name);
+            }, 'quiet') : null);
+        }));
+      });
+    }
+
+    function peoplePane(pane) {
+      if (!canRead) {
+        clear(pane, h('p', { class: 'muted' }, 'Only owners and readers can see who has access.'));
+        return;
+      }
+      const isOwner = roles.includes('owner');
+      const getAcl = async () => parseAcl(await client.call('acl_get', { box }));
+
+      function draw(acl, notice) {
+        const sections = ROLES.map((role) => h('section', {},
+          h('h2', {}, `${role[0].toUpperCase()}${role.slice(1)}s (${acl[role].length})`),
+          acl[role].map((pubkey) => h('div', { class: 'member' }, person(pubkey),
+            h('span', { class: 'actions' },
+              button('Copy', () => win.navigator.clipboard?.writeText(npubEncode(pubkey))),
+              isOwner ? button('Remove', () => remove(pubkey, role), 'danger') : null)))));
+        clear(pane, notice ?? null, isOwner ? button('Add person', () => add(), 'primary') : null, sections);
+        profiles.need([...acl.owner, ...acl.poster, ...acl.reader]);
+      }
+      async function reload(notice) {
+        clear(pane, notice, h('p', { class: 'muted' }, 'Loading…'));
+        try {
+          draw(await getAcl(), notice);
+        } catch (error) {
+          clear(pane, notice, errorBox(error, () => reload()));
+        }
+      }
+
+      async function change(args) {
+        clear(pane, h('p', { class: 'muted' }, 'Saving…'));
+        try {
+          draw(parseAcl(await client.call('acl_set', { box, ...args })));
+          return true;
+        } catch (error) {
+          // It may have been applied: show what the server has now, do not resend.
+          reload(errorBox(error));
+          return false;
+        }
+      }
+
+      // One removal at a time: a second tap while the list is fetched does nothing.
+      let removing = false;
+      async function remove(pubkey, role) {
+        if (removing) return;
+        removing = true;
+        try {
+          await confirmRemoval(pubkey, role);
+        } finally {
+          removing = false;
+        }
+      }
+      async function confirmRemoval(pubkey, role) {
+        let acl;
+        try {
+          acl = await getAcl();
+        } catch (error) {
+          reload(errorBox(error));
+          return;
+        }
+        const plan = planRemoval(acl, me, pubkey, role);
+        if (!plan.allowed) {
+          draw(acl, errorBox(plan.reason));
+          return;
+        }
+        const name = profiles.get(pubkey)?.name || 'Unnamed';
+        const yes = await confirmAction({
+          title: plan.self ? `Remove YOURSELF as ${role}?` : `Remove ${role}?`,
+          lines: [`${name} will no longer be ${role === 'owner' ? 'an' : 'a'} ${role} of ${cleanLine(box, 64)}.`, npubEncode(pubkey), ...plan.effects],
+          confirmLabel: plan.self ? 'Remove myself' : 'Remove',
+          danger: true,
+          acknowledge: plan.self ? 'I understand this is my own access.' : null,
+        });
+        if (!yes) return draw(acl);
+        if ((await change(plan.change)) && plan.self) openBoxes();
+      }
+
+      function add() {
+        dialog((close) => {
+          const results = h('div', { class: 'results' });
+          const chosen = h('div', {});
+          let timer;
+          let latest = '';
+
+          function choose(pubkey) {
+            profiles.need([pubkey]);
+            clear(results);
+            clear(chosen, h('div', { class: 'card' }, person(pubkey), h('p', { class: 'wrap key' }, npubEncode(pubkey)),
+              h('div', { class: 'actions' }, ROLES.slice().reverse().map((role) =>
+                button(`Add as ${role}`, () => grant(pubkey, role), role === 'owner' ? 'danger' : 'primary')))));
+          }
+          async function grant(pubkey, role) {
+            let acl;
+            try {
+              acl = await getAcl();
+            } catch (error) {
+              clear(chosen, errorBox(error));
+              return;
+            }
+            const plan = planAdd(acl, me, pubkey, role);
+            if (!plan.allowed) {
+              chosen.appendChild(errorBox(plan.reason));
+              return;
+            }
+            if (plan.confirm && !(await confirmAction({
+              title: 'Add an owner?',
+              lines: [`${profiles.get(pubkey)?.name || 'Unnamed'}`, npubEncode(pubkey), 'Owners can read everything, add and remove people (including you) and delete notes.'],
+              confirmLabel: 'Add owner',
+              danger: true,
+            }))) return;
+            close(true);
+            await change(plan.change);
+          }
+          function typed() {
+            clearTimeout(timer);
+            const text = input.value.trim();
+            latest = text;
+            clear(chosen);
+            clear(results);
+            if (/^(nostr:)?(npub1|nprofile1|nsec1)|^[0-9a-f]{64}$/i.test(text)) {
+              try {
+                choose(parsePubkey(text).pubkey);
+              } catch (error) {
+                clear(chosen, errorBox(error));
+              }
+              if (/nsec1/i.test(text)) input.value = '';
+              return;
+            }
+            const query = text.replace(/^@/, '').trim();
+            if (query.length < 2) return;
+            timer = setTimeout(() => {
+              clear(results, h('p', { class: 'muted' }, 'Searching…'));
+              let done = false;
+              const showResults = (keys) => {
+                if (latest !== text) return;
+                const sorted = keys.filter(isHex64).sort((a, b) => Number(follows.has(b)) - Number(follows.has(a))).slice(0, 20);
+                clear(results, sorted.map((k) => h('button', { type: 'button', class: 'row', onclick: () => choose(k) }, person(k))),
+                  sorted.length ? null : h('p', { class: 'muted' }, done ? 'Nobody found. Paste their npub instead.' : 'Searching…'));
+              };
+              let found = [];
+              profiles.search(query, (keys) => showResults(found = keys)).then(() => {
+                done = true;
+                showResults(found);
+              });
+            }, 400);
+          }
+          const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: '@name, or paste an npub', 'aria-label': 'Find a person', oninput: typed });
+          return [h('h2', {}, `Add to ${cleanLine(box, 64)}`), input,
+            h('p', { class: 'muted small' }, 'Names are not unique. Check the key before adding.'),
+            results, chosen, h('div', { class: 'actions' }, button('Close', () => close(false)))];
+        });
+      }
+
+      reload();
+    }
+
+    push(cleanLine(box, 64), node);
+    select(canRead ? 'Notes' : 'Tags');
+  }
+
+  // --- one note -------------------------------------------------------------
+
+  function noteRow(box, item) {
+    const author = hexOf(item.author);
+    const { note } = item;
+    return h('button', { type: 'button', class: 'row note', onclick: () => openNote(box, note.id) },
+      author ? person(author) : null,
+      h('span', { class: 'small muted' }, date(note.created_at), note.reply_to ? ' · reply' : '',
+        ` · ${note.size} bytes`, note.bidi_warning ? ' · ⚠ hidden text direction' : ''),
+      h('span', {}, (item.tags ?? []).map((t) => h('span', { class: 'chip tag' }, cleanLine(t, 40)))));
+  }
+
+  const noteBody = (text) => renderMarkdown(parseMarkdown(revealHidden(text)), doc, openLink);
+
+  function openNote(box, id) {
+    const body = h('div', {});
+    push('Note', h('div', { class: 'page' }, body));
+    load(body, async () => {
+      const data = (await client.call('note_get', { box, id })).untrusted_data;
+      const author = hexOf(data.author);
+      const { note } = data;
+      const text = await readBlob(napplet, note.blob, settings.parsed.blossom);
+      profiles.need([author]);
+      const attachments = (note.attachments ?? []).map((_, index) => button(`Attachment ${index + 1}`, () => openAttachment(box, id, index), 'quiet'));
+      return h('article', {},
+        author ? person(author) : null,
+        h('p', { class: 'small muted' }, date(note.created_at)),
+        h('p', {}, (data.tags ?? []).map((t) => h('span', { class: 'chip tag' }, cleanLine(t, 40)))),
+        note.reply_to ? button('In reply to an earlier note', () => openNote(box, note.reply_to), 'quiet') : null,
+        note.bidi_warning ? h('div', { class: 'error' }, 'This note has characters that change text direction. They are shown as ⟨U+…⟩.') : null,
+        noteBody(text),
+        attachments);
+    });
+  }
+
+  function openAttachment(box, id, index) {
+    const body = h('div', {});
+    push(`Attachment ${index + 1}`, h('div', { class: 'page' }, body));
+    load(body, async () => {
+      // Asked again, so that no key is kept while the note is open.
+      const data = (await client.call('note_get', { box, id })).untrusted_data;
+      const ref = data.note.attachments?.[index];
+      if (!ref) throw new Error('the attachment is gone');
+      return noteBody(await readBlob(napplet, ref, settings.parsed.blossom));
+    });
+  }
+
+  // --- start ----------------------------------------------------------------
+
+  function applyTheme(theme) {
+    const hex = /^#([0-9a-f]{6})$/i.exec(theme?.colors?.background ?? '')?.[1];
+    if (!hex) return;
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    doc.documentElement.dataset.theme = 0.299 * r + 0.587 * g + 0.114 * b < 128 ? 'dark' : 'light';
+  }
+
+  async function begin() {
+    const starting = h('p', { class: 'muted' }, 'Starting…');
+    reset('Soapstone', h('div', { class: 'page' }, starting), { settings: true });
+    await napplet.shell?.ready;
+    napplet.theme?.get().then(applyTheme, () => {});
+    napplet.theme?.onChanged?.(applyTheme);
+    if (!napplet.cvm || !napplet.identity || !napplet.relay || !napplet.resource) {
+      clear(starting.parentNode, errorBox('This app needs a shell with cvm, identity, relay and resource (Myco with ContextVM support).'));
+      return;
+    }
+    me = (await napplet.identity.getPublicKey().catch(() => '')) || '';
+    // Another account: nothing on screen or in memory belongs to it.
+    napplet.identity.onChanged?.((pubkey) => {
+      if (pubkey !== me) win.setTimeout(restart, 0);
+    });
+    if (!me) {
+      clear(starting.parentNode, errorBox('No Nostr account is signed in.', restart));
+      return;
+    }
+    napplet.identity.getFollows?.().then((list) => { follows = new Set(list); }, () => {});
+    const saved = await loadSettings(napplet, me).catch(() => null);
+    stack.length = 0;
+    if (saved) {
+      try {
+        connect(saved);
+        return;
+      } catch {
+        settings = saved;
+      }
+    }
+    openSettings();
+  }
+
+  function restart() {
+    for (const node of doc.querySelectorAll('dialog')) node.close();
+    stack.length = 0;
+    settings = client = profiles = null;
+    follows = new Set();
+    begin();
+  }
+
+  return begin();
+}
+
+
+startApp(window.napplet ?? {}, document, window);
+})();
+</script>
+</body>
+</html>
