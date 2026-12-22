@@ -28,6 +28,7 @@ sudo soapstone-admin init                     # make the keys; prints the npub
 sudoedit /etc/soapstone/config.yaml           # relays, Blossom servers, admins
 sudo soapstone-admin create-box inbox --owner npub1...
 sudo systemctl start soapstone
+sudo soapstone-admin address                  # what to give clients
 journalctl -u soapstone
 ```
 

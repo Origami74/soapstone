@@ -20,5 +20,6 @@ blossom_servers:
 # Who may create boxes, as npub or hex.
 admins: []
 
-# Publish ContextVM announcements to the relays above.
+# Publish ContextVM announcements to the relays above. When off, give clients
+# the address that `soapstone-admin address` prints.
 announce: false

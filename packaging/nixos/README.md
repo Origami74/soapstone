@@ -71,6 +71,7 @@ sudo install -d -m 700 /var/lib/secrets/soapstone
 sudo soapstone-admin init --keys-dir /var/lib/secrets/soapstone   # prints the npub
 sudo soapstone-admin create-box inbox --owner npub1...
 sudo systemctl start soapstone
+sudo soapstone-admin address   # npub, nprofile and relays for clients
 journalctl -u soapstone
 ```
 

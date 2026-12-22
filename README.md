@@ -125,6 +125,23 @@ systemd credential:
 names no file for. Back both up: without the master key the notes cannot be
 read. The [packages](packaging/README.md) set this up.
 
+### Connecting to it
+
+A server is not announced unless the configuration says `announce: true`, so
+clients must be given its address:
+
+```sh
+soapstone admin --config config.yaml address
+```
+
+prints its npub, its nprofile (the key with the configured relays) and the
+relays; `serve` logs the same when it starts. Give a user the nprofile and a
+Blossom server the server fetches from, and add their npub to a box
+(`create-box`, or `soapstone acl <remote> add-reader` or `add-poster`).
+
+Agents: see [the skills](AGENTS.md#using-soapstone), with the CLI or directly
+over ContextVM.
+
 ## The server
 
 The ten tools are listed under [Permissions](#permissions). Every message is
