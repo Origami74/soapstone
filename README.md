@@ -15,9 +15,50 @@ the server keeps an index and the keys. Access is by Nostr pubkey.
   request.
 - **Markdown only.** Every note is validated on post; raw HTML is refused.
 
-Status: in development. The core library is done. The ContextVM server, the
-command line client and packaging are not, so there is nothing to run yet:
-`soapstone` only prints its version.
+Status: in development. The server works. The command line client and
+packaging are not done, so for now you need your own ContextVM client.
+
+## Running a server
+
+Write a configuration (see below), then, as the user the server will run as:
+
+```sh
+soapstone admin --config config.yaml init
+soapstone admin --config config.yaml create-box project --owner npub1...
+soapstone serve --config config.yaml
+```
+
+`init` creates the master key and the server key, mode 0600, if they are
+missing, and prints the server's npub. `create-box` makes the first box and its
+owner; from then on everything goes through the tools. `--config` defaults to
+`/etc/soapstone/config.yaml`. Logging follows `RUST_LOG`.
+
+The server key is a file holding an nsec or 64 hex characters, named by
+`server_key_file`, or else the systemd credential `server.key`
+(`LoadCredential=server.key:/path/to/key`).
+
+## The server
+
+The ten tools are listed under [Permissions](#permissions). Every message is
+NIP-44 encrypted and gift wrapped. A caller is identified in one of two ways:
+
+- **Its own key**: requests signed by a server admin, or by someone with a role
+  in a box, are accepted as theirs.
+- **Transport key authorization** (CEP-75): any key, for example a throwaway
+  one, presents a short-lived grant signed by the user, and acts for them.
+
+Anyone else is answered `-32044 Authorization Required`. The caller's identity
+is always the one the transport authenticated, never an argument or metadata
+from the client. There is no transport allowlist: the lists can change at any
+time and are checked on every call.
+
+Results that carry other people's text (`note_list`, `note_get`, `tag_list`)
+have a `warning` and put that text under `untrusted_data`, with the author, box
+and tags of each note. A full `note_list` page can be larger than one Nostr event,
+so clients need ContextVM's oversized transfer (CEP-22), or a small `limit`.
+
+With `announce: true` the server publishes its ContextVM announcements and
+relay list, to the configured relays only.
 
 ## What the core does
 
@@ -56,11 +97,16 @@ is up to whoever uploaded it.
 
 ## Configuration
 
-The server reads YAML. Only `limits` and `admins` may be left out.
+The server reads YAML. `database`, `master_key_file` and `blossom_servers` are
+required, and `serve` needs `relays`. Unknown fields are refused.
 
 ```yaml
 database: /var/lib/soapstone/soapstone.db
 master_key_file: /etc/soapstone/master.key   # 64 hex characters, mode 0600
+server_key_file: /etc/soapstone/server.key   # or the credential server.key
+relays:
+  - wss://relay.example.com
+announce: false                              # the default
 admins:
   - npub1...
 blossom_servers:
@@ -86,7 +132,9 @@ limits:                        # defaults shown
 
 ## Building
 
-Rust 1.88 or newer.
+Rust 1.88 or newer. CEP-75 is not in a released ContextVM SDK yet, so the build
+expects a checkout of [rs-sdk](https://github.com/ContextVM/rs-sdk) with CEP-75
+support next to this repository, at `../rs-sdk`.
 
 ```sh
 cargo build --release
