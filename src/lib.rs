@@ -10,11 +10,13 @@
 //! - [`config`]: the server's configuration
 //! - [`server`]: the ContextVM server
 //! - [`keyfile`]: the server's secret key on disk
+//! - [`client`]: the command line client
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 pub mod blob;
+pub mod client;
 pub mod config;
 pub mod crypto;
 pub mod error;

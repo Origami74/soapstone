@@ -1,14 +1,14 @@
 //! Requests and responses of the tools.
 //!
-//! The requests deserialize from tool arguments. Public keys are accepted as
-//! npub or hex and written as npub.
+//! The requests deserialize from tool arguments; clients deserialize the
+//! responses. Public keys are accepted as npub or hex and written as npub.
 
 use std::collections::BTreeSet;
 
 use nostr::PublicKey;
 use nostr::nips::nip19::ToBech32;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::crypto::{BlobHash, NoteKey};
 
@@ -61,6 +61,12 @@ fn opt_npub<S: Serializer>(key: &Option<PublicKey>, s: S) -> Result<S::Ok, S::Er
         Some(key) => npub::serialize(key, s),
         None => s.serialize_none(),
     }
+}
+
+fn de_opt_npub<'de, D: Deserializer<'de>>(d: D) -> Result<Option<PublicKey>, D::Error> {
+    Option::<String>::deserialize(d)?
+        .map(|s| PublicKey::parse(&s).map_err(serde::de::Error::custom))
+        .transpose()
 }
 
 /// A role in a box. The roles are independent: a person can hold several.
@@ -119,7 +125,7 @@ pub struct BoxCreate {
 }
 
 /// One box as returned by `box_list`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BoxInfo {
     /// Box name.
     pub name: String,
@@ -143,14 +149,14 @@ pub struct TagDescribe {
 }
 
 /// One tag as returned by `tag_list`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TagInfo {
     /// Tag name.
     pub name: String,
     /// Untrusted text written by `described_by`.
     pub description: Option<String>,
     /// Who wrote the description.
-    #[serde(serialize_with = "opt_npub")]
+    #[serde(serialize_with = "opt_npub", deserialize_with = "de_opt_npub")]
     pub described_by: Option<PublicKey>,
     /// The tag was created by a box owner.
     pub owner: bool,
@@ -191,7 +197,7 @@ pub struct NotePost {
 }
 
 /// Result of `note_post`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Posted {
     /// Id of the new note.
     pub id: String,
@@ -223,7 +229,7 @@ pub struct NoteQuery {
 }
 
 /// One note in a list. Carries no key.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NoteSummary {
     /// Note id.
     pub id: String,
@@ -245,7 +251,7 @@ pub struct NoteSummary {
 }
 
 /// Result of `note_list`, oldest first.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NotePage {
     /// The notes.
     pub notes: Vec<NoteSummary>,
@@ -267,7 +273,7 @@ pub struct NoteRef {
 /// Result of `note_get`: what a client needs to fetch and decrypt a note.
 ///
 /// The content is untrusted. Present it with the author, box and tags.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Note {
     /// Box name.
     #[serde(rename = "box")]
@@ -292,7 +298,7 @@ pub struct Note {
 }
 
 /// Result of `note_delete`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Deleted {
     /// Blobs of the note. The server has dropped their keys; whoever uploaded
     /// them may also delete them from Blossom.
@@ -300,7 +306,7 @@ pub struct Deleted {
 }
 
 /// Result of `acl_get` and `acl_set`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Acl {
     /// Owners.
     #[serde(with = "npub::list")]

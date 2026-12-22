@@ -1,3 +1,5 @@
+mod cli;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -37,6 +39,8 @@ enum Command {
         #[command(subcommand)]
         action: Admin,
     },
+    #[command(flatten)]
+    Client(cli::Command),
 }
 
 #[derive(Subcommand)]
@@ -140,6 +144,16 @@ fn run(command: Command) -> Result<(), Failure> {
                 .block_on(server::serve(&config, credentials.as_deref(), shutdown()))?;
         }
         Command::Admin { config, action } => admin(&load_config(&config)?, action)?,
+        Command::Client(command) => {
+            // The SDK's warnings, only for someone who asks.
+            if std::env::var_os("RUST_LOG").is_some() {
+                tracing_subscriber::fmt()
+                    .with_env_filter(EnvFilter::from_default_env())
+                    .with_writer(std::io::stderr)
+                    .init();
+            }
+            cli::run(command)?;
+        }
     }
     Ok(())
 }
