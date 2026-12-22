@@ -413,6 +413,7 @@ pub fn run(command: Command) -> Result<()> {
             let target = context.target(&remote)?;
             let servers = context.config.blossom_for(&target.remote)?;
             let posted = connected(target.options, async |connection| {
+                let servers = connection.blossom_servers(servers).await?;
                 let draft = notes::Draft {
                     box_name: &target.box_name,
                     body: &body,
@@ -420,7 +421,7 @@ pub fn run(command: Command) -> Result<()> {
                     tags: &tags,
                     reply_to: reply_to.as_deref(),
                 };
-                notes::post(connection, servers, target.upload.as_ref(), draft).await
+                notes::post(connection, &servers, target.upload.as_ref(), draft).await
             })?;
             if posted.bidi_warning {
                 eprintln!("warning: the note has bidirectional control characters");
@@ -455,7 +456,8 @@ pub fn run(command: Command) -> Result<()> {
             let rules = notes::rules(context.config.max_note_bytes());
             let (note, contents) = connected(target.options, async |c| {
                 let note = c.note_get(&target.box_name, &id).await?;
-                let contents = notes::read(&note, servers, &rules).await?;
+                let servers = c.blossom_servers(servers).await?;
+                let contents = notes::read(&note, &servers, &rules).await?;
                 Ok((note, contents))
             })?;
             if let Some(dir) = &attachments_dir {
@@ -483,12 +485,15 @@ pub fn run(command: Command) -> Result<()> {
             check_id(&id)?;
             let context = Context::new(opts)?;
             let target = context.target(&remote)?;
-            let servers = context.config.blossom_for(&target.remote).ok();
-            let servers = servers.filter(|_| target.may_delete);
+            let configured = context.config.blossom_for(&target.remote).ok();
             let me = target.options.identity.public_key();
             let removed = connected(target.options, async |c| {
                 let upload = target.upload.as_ref();
-                notes::delete(c, servers, upload, me, &target.box_name, &id).await
+                let servers = match configured.filter(|_| target.may_delete) {
+                    Some(configured) => c.blossom_servers(configured).await.ok(),
+                    None => None,
+                };
+                notes::delete(c, servers.as_deref(), upload, me, &target.box_name, &id).await
             })?;
             print(&format!(
                 "deleted {id}; {} of {} blobs removed from Blossom\n",

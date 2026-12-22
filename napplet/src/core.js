@@ -134,6 +134,20 @@ export function parseBlossomServers(text) {
   return out.slice(0, 4);
 }
 
+/** The servers a Soapstone server names, as hints. Unusable ones are skipped. */
+export function advertisedBlossom(urls) {
+  const out = [];
+  for (const url of Array.isArray(urls) ? urls : []) {
+    if (typeof url !== 'string') continue;
+    try {
+      for (const host of parseBlossomServers(url)) if (!out.includes(host)) out.push(host);
+    } catch {
+      // Not an https host: the phone cannot fetch from it.
+    }
+  }
+  return out.slice(0, 4);
+}
+
 export function blossomUrl(sha, servers) {
   if (!isHex64(sha)) throw new Error('the note names no valid blob');
   const hints = servers.map((s) => `xs=${encodeURIComponent(s)}`).join('&');

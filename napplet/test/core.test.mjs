@@ -54,6 +54,7 @@ test('server settings', () => {
   assert.deepEqual(core.parseBlossomServers('blossom.example.com\nhttps://b.example:8443/'), ['blossom.example.com', 'b.example:8443']);
   assert.throws(() => core.parseBlossomServers('http://b.example'), /https/);
   assert.throws(() => core.parseBlossomServers('https://b.example/blobs'), /path/);
+  assert.deepEqual(core.advertisedBlossom(['http://a.example', 'https://b.example/', 7, 'https://c.example/x']), ['b.example']);
   assert.equal(core.blossomUrl('a'.repeat(64), ['b.example:8443']), `blossom:sha256:${'a'.repeat(64)}?xs=b.example%3A8443`);
   assert.throws(() => core.blossomUrl('../x', []));
 });

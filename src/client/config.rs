@@ -160,18 +160,13 @@ impl ClientConfig {
         Ok(())
     }
 
-    /// The Blossom servers for a remote.
+    /// The configured Blossom servers for a remote; empty to ask the server.
     pub fn blossom_for<'a>(&'a self, remote: &'a Remote) -> Result<&'a [String]> {
         let servers = if remote.blossom_servers.is_empty() {
             &self.blossom_servers
         } else {
             &remote.blossom_servers
         };
-        if servers.is_empty() {
-            return Err(Error::new(
-                "no Blossom server: set blossom_servers in the configuration",
-            ));
-        }
         check_blossom(servers)?;
         Ok(servers)
     }
@@ -204,6 +199,16 @@ fn check_blossom(servers: &[String]) -> Result<()> {
             .map_err(|_| Error::new(format!("invalid Blossom server URL: {server}")))?;
     }
     Ok(())
+}
+
+/// What is used of the Blossom servers a server names: it chooses where the
+/// client connects, so https only, and a few.
+pub fn advertised_blossom(servers: Vec<String>) -> Vec<String> {
+    servers
+        .into_iter()
+        .filter(|s| parse_server(s).is_ok_and(|url| url.scheme() == "https"))
+        .take(4)
+        .collect()
 }
 
 /// The configuration path: `$XDG_CONFIG_HOME` or `~/.config`, then
@@ -272,4 +277,24 @@ pub(crate) fn write_private(path: &Path, data: &[u8]) -> Result<()> {
         let _ = fs::remove_file(&temporary);
     }
     written.map_err(failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::advertised_blossom;
+
+    #[test]
+    fn only_https_blossom_servers_are_taken_from_a_server() {
+        let named = [
+            "http://127.0.0.1:1",
+            "https://a.example",
+            "file:///etc",
+            "https://u:p@b.example",
+            "https://c.example",
+        ];
+        assert_eq!(
+            advertised_blossom(named.map(String::from).to_vec()),
+            ["https://a.example", "https://c.example"]
+        );
+    }
 }

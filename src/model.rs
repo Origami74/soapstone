@@ -133,6 +133,16 @@ pub struct BoxInfo {
     pub roles: Roles,
     /// Creation time, Unix seconds.
     pub created_at: u64,
+    /// Notes in the box, for owners and readers. A poster is not told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<u64>,
+}
+
+/// What the server says about itself, from `server_info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ServerInfo {
+    /// The Blossom servers it fetches notes from.
+    pub blossom_servers: Vec<String>,
 }
 
 /// Arguments of `tag_describe`.

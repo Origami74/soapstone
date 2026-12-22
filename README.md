@@ -89,7 +89,7 @@ are listed beside it in `accounts.yaml`.
 
 ```yaml
 signer: default                  # account to use
-blossom_servers:                 # upload to and read from these
+blossom_servers:                 # optional: else the server's are used
   - https://blossom.example.com
 remotes:
   project:
@@ -107,8 +107,9 @@ upload_signer: auto                     # auto, account or throwaway
 max_note_bytes: 262144                  # the default
 ```
 
-At least one of your Blossom servers must be one the Soapstone server fetches
-from. Uploads carry a signed authorization (BUD-02). With `auto`, a local key
+Without `blossom_servers` the client asks the server which it uses (`https://`
+only). If you name your own, at least one must be one the Soapstone server
+fetches from. Uploads carry a signed authorization (BUD-02). With `auto`, a local key
 signs them, and with a remote signer a throwaway key does, so the signer is not
 asked for every blob. Blossom lets only the uploader delete, so `delete` removes
 blobs only of your own notes, and only when your account signed their upload;
@@ -151,8 +152,8 @@ soapstone admin --config config.yaml address
 ```
 
 prints its npub, its nprofile (the key with the configured relays) and the
-relays; `serve` logs the same when it starts. Give a user the nprofile and a
-Blossom server the server fetches from, and add their npub to a box
+relays; `serve` logs the same when it starts. Give a user the nprofile (it asks
+the server for the Blossom servers), and add their npub to a box
 (`create-box`, or `soapstone acl <remote> add-reader` or `add-poster`).
 
 Agents: see [the skills](AGENTS.md#using-soapstone), with the CLI or directly
@@ -160,7 +161,7 @@ over ContextVM.
 
 ## The server
 
-The ten tools are listed under [Permissions](#permissions). Every message is
+The eleven tools are listed under [Permissions](#permissions). Every message is
 NIP-44 encrypted and gift wrapped. A caller is identified in one of two ways:
 
 - **Its own key**: requests signed by a server admin, or by someone with a role
@@ -203,12 +204,12 @@ relay list, to the configured relays only.
 
 ## Permissions
 
-Server admins create boxes. Inside a box there are three independent roles, and
+Server admins create boxes, and can call `server_info`. Inside a box there are three independent roles, and
 a person can hold several. Being an admin gives no rights in a box.
 
 | Tool | Owner | Poster | Reader |
 |------|-------|--------|--------|
-| `box_list` | yes | yes | yes |
+| `server_info`, `box_list` | yes | yes | yes |
 | `tag_list` | yes | yes | yes |
 | `tag_describe` | yes, and locks | unlocked tags | no |
 | `note_post` | yes | yes | no |

@@ -178,7 +178,7 @@ async fn call(client: &Connection, name: &'static str, arguments: Value) -> Resu
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn direct_identities_use_all_ten_tools() {
+async fn direct_identities_use_all_tools() {
     let world = World::new(false, Limits::default()).await;
     let admin = world.direct(&world.admin).await;
     let owner = world.direct(&world.owner).await;
@@ -204,10 +204,14 @@ async fn direct_identities_use_all_ten_tools() {
             "note_get",
             "note_list",
             "note_post",
+            "server_info",
             "tag_describe",
             "tag_list",
         ]
     );
+
+    let info = call(&reader, "server_info", json!({})).await.unwrap();
+    assert!(info["blossom_servers"].is_array());
 
     let created = call(&admin, "box_create", json!({ "name": "other" }))
         .await

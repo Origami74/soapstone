@@ -1,4 +1,4 @@
-//! The ten tools as an MCP server.
+//! The eleven tools as an MCP server.
 //!
 //! The caller is the identity the transport authenticated, and nothing else:
 //! never an argument, never metadata from the client.
@@ -103,6 +103,18 @@ impl Tools {
 
 #[tool_router]
 impl Tools {
+    #[tool(
+        description = "The Blossom servers this server fetches notes from: upload to one of them.",
+        annotations(read_only_hint = true)
+    )]
+    async fn server_info(
+        &self,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(context, |service, caller| service.server_info(caller))
+            .await
+    }
+
     #[tool(
         description = "List the boxes you have a role in.",
         annotations(read_only_hint = true)

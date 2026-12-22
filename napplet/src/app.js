@@ -1,6 +1,6 @@
 // The screens. Every string from the server or from Nostr goes in through
 // textContent (`h` makes text nodes), never as HTML.
-import { cleanLine, isHex64, npubEncode, parseAcl, parseBlossomServers, parsePubkey, parseRelays, planAdd, planRemoval, revealHidden, ROLES, serverRef, shortNpub } from './core.js';
+import { advertisedBlossom, cleanLine, isHex64, npubEncode, parseAcl, parseBlossomServers, parsePubkey, parseRelays, planAdd, planRemoval, revealHidden, ROLES, serverRef, shortNpub } from './core.js';
 import { loadSettings, PAGE_SIZE, profileStore, readBlob, saveSettings, soapstoneClient } from './client.js';
 import { parseMarkdown, renderMarkdown } from './markdown.js';
 
@@ -38,6 +38,13 @@ export function startApp(napplet, doc, win) {
   };
   const errorBox = (error, retry) => h('div', { class: 'error', role: 'alert' },
     cleanLine(String(error?.message ?? error), 300), retry ? button('Try again', retry) : null);
+  /** The same tag has the same color everywhere. */
+  const tagClass = (name) => {
+    if (name === 'human') return 'chip tag tag-human';
+    let sum = 0;
+    for (const c of String(name)) sum = (sum * 31 + c.codePointAt(0)) >>> 0;
+    return `chip tag tag-${sum % 8}`;
+  };
   const date = (seconds) => new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
   /** Fills `target` from `work`, with a waiting line and a retry on failure. */
@@ -238,7 +245,7 @@ export function startApp(napplet, doc, win) {
     const node = h('div', { class: 'page' },
       field('Server address', 'Ask whoever runs your Soapstone server.', address),
       field('Server relays', 'One per line. Not needed with an nprofile.', relays),
-      field('Blossom servers', 'Where the server keeps notes. https only.', blossom),
+      field('Blossom servers', 'Optional: the server says which it uses. https only.', blossom),
       field('Search relays', 'For finding people by name (NIP-50). What you type, and the keys of people shown, are sent to them.', search),
       save, status);
     if (stack.length) push('Settings', node, { settings: true });
@@ -252,9 +259,26 @@ export function startApp(napplet, doc, win) {
     return { server, blossom, search };
   }
 
+  let advertised = null;
+
+  /** The Blossom servers to read from: the typed ones, else the server's. */
+  function blossomServers() {
+    if (settings.parsed.blossom.length) return Promise.resolve(settings.parsed.blossom);
+    advertised ??= client.call('server_info').then((info) => {
+      const hosts = advertisedBlossom(info?.blossom_servers);
+      if (!hosts.length) throw new Error('the server names no https Blossom server: add one in Settings');
+      return hosts;
+    }).catch((error) => {
+      advertised = null;
+      throw error;
+    });
+    return advertised;
+  }
+
   function connect(values) {
     const parsed = check(values);
     settings = { ...values, parsed };
+    advertised = null;
     client = soapstoneClient(napplet, parsed.server);
     profiles = profileStore(napplet, parsed.search, refreshPerson);
     openBoxes();
@@ -271,8 +295,12 @@ export function startApp(napplet, doc, win) {
       const rows = boxes.map((box) => {
         const roles = (box.roles ?? []).filter((r) => ROLES.includes(r));
         const name = cleanLine(box.name, 64);
-        return h('button', { type: 'button', class: 'row', onclick: () => openBox(box.name, roles) },
-          h('span', { class: 'title' }, name), h('span', {}, roles.map((r) => h('span', { class: 'chip' }, r))));
+        const count = Number.isSafeInteger(box.notes) && box.notes >= 0 ? box.notes : null;
+        return h('button', { type: 'button', class: 'row box', onclick: () => openBox(box.name, roles) },
+          h('span', { class: `boxicon ${tagClass(name).split(' ').pop()}`, 'aria-hidden': 'true' }, name.slice(0, 1).toUpperCase()),
+          h('span', { class: 'boxtext' }, h('span', { class: 'title' }, name),
+            h('span', {}, roles.map((r) => h('span', { class: `chip role-${r}` }, r)))),
+          count === null ? null : h('span', { class: count ? 'count' : 'count empty', 'aria-label': `${count} notes` }, String(count)));
       });
       return h('div', {}, rows.length ? rows : h('p', { class: 'muted' }, 'You have no role in any box on this server. Give an owner your npub:'),
         rows.length ? null : h('p', { class: 'wrap key' }, me ? npubEncode(me) : '(not signed in)'),
@@ -378,7 +406,7 @@ export function startApp(napplet, doc, win) {
         return h('div', {}, tags.map((t) => {
           const by = hexOf(t.described_by);
           return h('div', { class: 'card' },
-            h('div', {}, h('span', { class: 'chip tag' }, cleanLine(t.name, 40)), t.locked ? h('span', { class: 'chip' }, 'locked by owner') : null),
+            h('div', {}, h('span', { class: tagClass(t.name) }, cleanLine(t.name, 40)), t.locked ? h('span', { class: 'chip' }, 'locked by owner') : null),
             h('p', { class: 'wrap' }, t.description ? revealHidden(t.description).slice(0, 2000) : 'No description.'),
             by ? h('div', { class: 'small' }, 'Described by', person(by)) : null,
             canRead ? button('Show notes', () => {
@@ -558,7 +586,7 @@ export function startApp(napplet, doc, win) {
       author ? person(author) : null,
       h('span', { class: 'small muted' }, date(note.created_at), note.reply_to ? ' · reply' : '',
         ` · ${note.size} bytes`, note.bidi_warning ? ' · ⚠ hidden text direction' : ''),
-      h('span', {}, (item.tags ?? []).map((t) => h('span', { class: 'chip tag' }, cleanLine(t, 40)))));
+      h('span', {}, (item.tags ?? []).map((t) => h('span', { class: tagClass(t) }, cleanLine(t, 40)))));
   }
 
   const noteBody = (text) => renderMarkdown(parseMarkdown(revealHidden(text)), doc, openLink);
@@ -570,13 +598,13 @@ export function startApp(napplet, doc, win) {
       const data = (await client.call('note_get', { box, id })).untrusted_data;
       const author = hexOf(data.author);
       const { note } = data;
-      const text = await readBlob(napplet, note.blob, settings.parsed.blossom);
+      const text = await readBlob(napplet, note.blob, await blossomServers());
       profiles.need([author]);
       const attachments = (note.attachments ?? []).map((_, index) => button(`Attachment ${index + 1}`, () => openAttachment(box, id, index), 'quiet'));
       return h('article', {},
         author ? person(author) : null,
         h('p', { class: 'small muted' }, date(note.created_at)),
-        h('p', {}, (data.tags ?? []).map((t) => h('span', { class: 'chip tag' }, cleanLine(t, 40)))),
+        h('p', {}, (data.tags ?? []).map((t) => h('span', { class: tagClass(t) }, cleanLine(t, 40)))),
         note.reply_to ? button('In reply to an earlier note', () => openNote(box, note.reply_to), 'quiet') : null,
         note.bidi_warning ? h('div', { class: 'error' }, 'This note has characters that change text direction. They are shown as ⟨U+…⟩.') : null,
         noteBody(text),
@@ -592,7 +620,7 @@ export function startApp(napplet, doc, win) {
       const data = (await client.call('note_get', { box, id })).untrusted_data;
       const ref = data.note.attachments?.[index];
       if (!ref) throw new Error('the attachment is gone');
-      return noteBody(await readBlob(napplet, ref, settings.parsed.blossom));
+      return noteBody(await readBlob(napplet, ref, await blossomServers()));
     });
   }
 

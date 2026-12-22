@@ -18,9 +18,24 @@ input[type="text"], textarea { width: 100%; }
 input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
 .row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; margin-bottom: 8px; }
 .title { font-weight: 600; }
-.card { background: var(--card); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
 .chip { display: inline-block; margin: 0 4px 2px 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: .75rem; font-weight: 400; color: var(--muted); }
-.chip.tag { color: var(--accent); }
+.chip.tag { font-weight: 600; color: hsl(var(--h) var(--s) var(--ink)); background: hsl(var(--h) var(--s) var(--tint)); border-color: hsl(var(--h) var(--s) var(--edge)); }
+:root { --s: 70%; --ink: 30%; --tint: 94%; --edge: 80%; }
+@media (prefers-color-scheme: dark) { :root { --ink: 75%; --tint: 14%; --edge: 30%; } }
+:root[data-theme="light"] { --ink: 30%; --tint: 94%; --edge: 80%; }
+:root[data-theme="dark"] { --ink: 75%; --tint: 14%; --edge: 30%; }
+.tag-0 { --h: 210; } .tag-1 { --h: 265; } .tag-2 { --h: 320; } .tag-3 { --h: 350; }
+.tag-4 { --h: 45; } .tag-5 { --h: 95; } .tag-6 { --h: 175; } .tag-7 { --h: 235; }
+.tag-human { --h: 24; --s: 95%; }
+.row.box { flex-direction: row; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; }
+.boxicon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; color: hsl(var(--h) var(--s) var(--ink)); background: hsl(var(--h) var(--s) var(--tint)); border: 1px solid hsl(var(--h) var(--s) var(--edge)); }
+.boxtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.count { flex: none; min-width: 30px; padding: 2px 9px; border-radius: 999px; text-align: center; font-weight: 700; font-size: .9rem; background: #ff8a1e; color: #1b0e00; }
+.count.empty { background: var(--line); color: var(--muted); }
+.chip.role-owner { color: #a78bfa; border-color: #a78bfa66; }
+.chip.role-poster { color: #f59e0b; border-color: #f59e0b66; }
+.chip.role-reader { color: #38bdf8; border-color: #38bdf866; }
 .name > .chip { margin-left: 6px; }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }

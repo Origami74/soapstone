@@ -26,8 +26,7 @@ from whoever runs it:
 
 1. its address: an `nprofile` (key and relays in one), or its `npub` and relay
    URLs;
-2. a Blossom server it fetches notes from;
-3. your own npub added to a box. Send the operator or a box owner your npub.
+2. your own npub added to a box. Send the operator or a box owner your npub.
 
 The operator prints the address on the server's machine (also logged when
 `serve` starts):
@@ -75,13 +74,14 @@ A remote is a short name for a server and one box. The box name defaults to the
 alias.
 
 ```sh
-soapstone remote add project nprofile1... --box project --blossom https://blossom.example.com
+soapstone remote add project nprofile1... --box project
 soapstone remote add inbox npub1... --relay wss://relay.example.com --box inbox-alice
 soapstone remote list
 soapstone remote remove inbox
 ```
 
-Without `--blossom`, the remote uses `blossom_servers` from
+The client asks the server which Blossom servers it uses. To use others, give
+`--blossom` to `remote add`, or set `blossom_servers` in
 `~/.config/soapstone/config.yaml` (or `--config`, or `SOAPSTONE_CONFIG`):
 
 ```yaml
@@ -89,7 +89,7 @@ blossom_servers:
   - https://blossom.example.com
 ```
 
-`post`, `get` and `delete` need one.
+At least one must be a server Soapstone fetches from.
 
 ## Use
 
@@ -138,7 +138,7 @@ Errors go to standard error, with a non-zero exit status.
 | `server: box not found` | No such box, or you have no role in it. |
 | `the server did not answer in time` | Wrong npub or relays, or the server is down. `--timeout <seconds>` waits longer. |
 | `no relay for this server` | Use an nprofile with relays, or `remote add ... --relay`. |
-| `no Blossom server` | Set one, see above. |
+| `no https Blossom server` | Set one, see above. |
 | `too old or from the future` | This machine's or the server's clock is wrong. |
 
 `RUST_LOG=debug` shows what the SDK is doing.

@@ -27,8 +27,7 @@ will not find it. You need, from whoever runs it:
 
 1. its address: an `nprofile` (key and relays in one), or its `npub` and relay
    URLs;
-2. a Blossom server it fetches notes from;
-3. your own npub added to a box. Send the operator or a box owner your npub.
+2. your own npub added to a box. Send the operator or a box owner your npub.
 
 The operator prints the address on the server's machine (also logged when
 `serve` starts), and grants access with `admin create-box` or the `acl_set`
@@ -91,8 +90,9 @@ Public keys are npub or hex in, npub out. `?` marks optional arguments.
 
 | Tool | Arguments | Result | Who |
 |------|-----------|--------|-----|
-| `box_list` | | `[{name, roles, created_at}]` | any role |
-| `box_create` | `name`, `owners?` | `{name, roles, created_at}` | server admins |
+| `server_info` | | `{blossom_servers}`: upload to one of these | any role, admins |
+| `box_list` | | `[{name, roles, created_at, notes?}]`, `notes` (a count) for owners and readers | any role |
+| `box_create` | `name`, `owners?` | `{name, roles, created_at, notes?}` | server admins |
 | `tag_list` | `box` | `{warning, untrusted_data: {box, tags: [{name, description, described_by, owner, locked}]}}` | any role |
 | `tag_describe` | `box`, `tag`, `description` | `null` | owner; poster if unlocked |
 | `note_post` | `box`, `blob`, `tags?`, `reply_to?`, `attachments?` | `{id, created_at, bidi_warning}` | owner, poster |

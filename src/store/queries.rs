@@ -89,7 +89,9 @@ impl<'a> Tx<'a> {
     /// The boxes in which `who` has a role, by name.
     pub fn boxes_of(&self, who: &PublicKey) -> Result<Vec<BoxInfo>> {
         let mut statement = self.tx.prepare(
-            "SELECT b.name, b.created_at, a.role FROM acl a JOIN boxes b ON b.id = a.box_id
+            "SELECT b.name, b.created_at, a.role,
+                    (SELECT COUNT(*) FROM notes n WHERE n.box_id = b.id)
+             FROM acl a JOIN boxes b ON b.id = a.box_id
              WHERE a.pubkey = ?1 ORDER BY b.name",
         )?;
         let mut rows = statement.query(params![who.to_hex()])?;
@@ -102,10 +104,14 @@ impl<'a> Tx<'a> {
                     name,
                     created_at: uint(row, 1)?,
                     roles: Roles::new(),
+                    notes: None,
                 });
             }
             if let (Some(last), Some(role)) = (boxes.last_mut(), role) {
                 last.roles.insert(role);
+                if matches!(role, Role::Owner | Role::Reader) {
+                    last.notes = Some(uint(row, 3)?);
+                }
             }
         }
         Ok(boxes)

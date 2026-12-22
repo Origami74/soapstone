@@ -11,6 +11,8 @@ const UNAUTHORIZED = -32044;
 export function soapstoneClient(napplet, server) {
   let authorizing = null;
   let requestId = 0;
+  // Myco refuses an id it has seen in this window, also from before a reload.
+  const run = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   const authorize = () => {
     authorizing ??= napplet.cvm.authorize(server).finally(() => { authorizing = null; });
@@ -19,7 +21,7 @@ export function soapstoneClient(napplet, server) {
 
   const send = (name, args) => napplet.cvm.request(
     server,
-    { jsonrpc: '2.0', id: `soapstone-${++requestId}`, method: 'tools/call', params: { name, arguments: args } },
+    { jsonrpc: '2.0', id: `soapstone-${run}-${++requestId}`, method: 'tools/call', params: { name, arguments: args } },
     { timeoutMs: 45000 },
   );
 

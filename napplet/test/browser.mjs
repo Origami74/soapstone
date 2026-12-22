@@ -44,6 +44,7 @@ export function mockBackend() {
   const acl = () => ({ owners: npubs(state.acl.owners), posters: npubs(state.acl.posters), readers: npubs(state.acl.readers) });
   const hex = new Map([ME, ALICE, BOB, MALLORY].map((k) => [npubEncode(k), k]));
   const tools = {
+    server_info: () => ({ blossom_servers: ['https://blossom.example.com'] }),
     box_list: () => [{ name: 'project', roles: ['owner'], created_at: 1 }, { name: 'inbox', roles: ['poster'], created_at: 1 }],
     tag_list: () => ({ untrusted_data: { box: 'project', tags: [{ name: 'design', description: '<b>Decisions</b> about design', described_by: npubEncode(ALICE), owner: true, locked: true }, { name: 'human', description: null, described_by: null, owner: false, locked: false }] } }),
     note_list: ({ tag, after, limit }) => {

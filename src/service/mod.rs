@@ -137,6 +137,7 @@ pub struct Service {
     limits: Limits,
     rates: Mutex<RateLimiter>,
     posting: Semaphore,
+    blossom_servers: Vec<String>,
 }
 
 impl Service {
@@ -156,7 +157,15 @@ impl Service {
             posting: Semaphore::new(limits.max_concurrent_posts.max(1)),
             limits,
             rates: Mutex::default(),
+            blossom_servers: Vec::new(),
         }
+    }
+
+    /// The Blossom servers to tell clients about: those the fetcher uses.
+    #[must_use]
+    pub fn with_blossom_servers(mut self, servers: Vec<String>) -> Self {
+        self.blossom_servers = servers;
+        self
     }
 
     /// Opens a service as configured, fetching over HTTP.
@@ -176,7 +185,8 @@ impl Service {
             Arc::new(SystemClock),
             config.admins.iter().copied(),
             config.limits.clone(),
-        ))
+        )
+        .with_blossom_servers(config.blossom_servers.clone()))
     }
 
     fn store(&self) -> MutexGuard<'_, Store> {
@@ -240,6 +250,18 @@ impl Service {
         Ok(())
     }
 
+    /// `server_info`: what a client needs besides the address. For admins and
+    /// anyone with a role.
+    pub fn server_info(&self, caller: &PublicKey) -> Result<ServerInfo> {
+        self.enter(caller)?;
+        if !self.is_known(caller)? {
+            return Err(Error::Forbidden("you have no role on this server"));
+        }
+        Ok(ServerInfo {
+            blossom_servers: self.blossom_servers.clone(),
+        })
+    }
+
     /// `box_list`: the boxes in which the caller has a role.
     pub fn box_list(&self, caller: &PublicKey) -> Result<Vec<BoxInfo>> {
         self.enter(caller)?;
@@ -272,9 +294,13 @@ impl Service {
                 let detail = format!("owner {}", owner.to_hex());
                 tx.audit(now, caller, "acl_add", &request.name, &detail)?;
             }
+            let roles = tx.roles(id, caller)?;
+            // A new box is empty.
+            let reads = roles.contains(&Role::Owner) || roles.contains(&Role::Reader);
             Ok(BoxInfo {
                 name: request.name.clone(),
-                roles: tx.roles(id, caller)?,
+                notes: reads.then_some(0),
+                roles,
                 created_at: now,
             })
         })

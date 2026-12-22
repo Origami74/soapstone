@@ -18,7 +18,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::account::Identity;
-use super::config::Server;
+use super::config::{Server, advertised_blossom};
 use super::{Error, Result, random_hex};
 use crate::model::*;
 
@@ -210,6 +210,25 @@ impl Connection {
 
     async fn get<T: DeserializeOwned>(&self, tool: &'static str, arguments: Value) -> Result<T> {
         parse(self.call(tool, arguments).await?)
+    }
+
+    /// `server_info`.
+    pub async fn server_info(&self) -> Result<ServerInfo> {
+        self.get("server_info", json!({})).await
+    }
+
+    /// The Blossom servers to use: the configured ones, else the server's.
+    pub async fn blossom_servers(&self, configured: &[String]) -> Result<Vec<String>> {
+        if !configured.is_empty() {
+            return Ok(configured.to_vec());
+        }
+        let advertised = advertised_blossom(self.server_info().await?.blossom_servers);
+        if advertised.is_empty() {
+            return Err(Error::new(
+                "the server names no https Blossom server: set blossom_servers in the configuration",
+            ));
+        }
+        Ok(advertised)
     }
 
     /// `box_list`.
