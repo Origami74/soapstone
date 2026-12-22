@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- A ContextVM server with boxes, owner, poster and reader roles, tags with
+  descriptions, replies and attachments.
+- Notes are markdown, validated on post, with raw HTML refused, and stored on
+  Blossom encrypted with a key per blob.
+- Transport key authorization (CEP-75), so a session key can act for a user.
+- Rate limits, quotas and protection against a change being sent again.
+- The `soapstone` command line client, with local keys and remote signers
+  (NIP-46).
+- Servers are unannounced unless the configuration says otherwise.
+- A Debian package, a Nix package and a NixOS module.
+- Agent skills for use with and without the command line client.

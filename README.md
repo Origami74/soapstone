@@ -254,6 +254,11 @@ cargo build --release
 cargo test
 ```
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [review checklist](PR-REVIEW.md), the
+[changelog](CHANGELOG.md) and the [release notes](RELEASE-NOTES.md).
+
 ## License
 
 MIT
