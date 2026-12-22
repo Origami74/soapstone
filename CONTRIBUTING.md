@@ -19,6 +19,13 @@ The build needs a checkout of [rs-sdk](https://github.com/ContextVM/rs-sdk)
 with CEP-75 support next to this repository, at `../rs-sdk`, because CEP-75 is
 not in a released ContextVM SDK yet. Rust 1.88 or newer.
 
+For now that checkout is this repository's `sdk` branch, a temporary
+arrangement explained in the [README](README.md):
+
+```sh
+git clone -b sdk https://github.com/Origami74/soapstone.git ../rs-sdk
+```
+
 ```sh
 cargo build
 cargo test

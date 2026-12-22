@@ -15,6 +15,18 @@ the server keeps an index and the keys. Access is by Nostr pubkey.
   request.
 - **Markdown only.** Every note is validated on post; raw HTML is refused.
 
+> **Temporary: the SDK is on the `sdk` branch.** Soapstone needs a ContextVM
+> SDK feature (CEP-75) that is not released yet. Until it is, the `sdk` branch
+> of this repository holds a copy of
+> [rs-sdk](https://github.com/ContextVM/rs-sdk) with it. It is not Soapstone
+> code and is never merged. See [Building](#building).
+>
+> - Keep it to yourself: do not fork, mirror or pass on that branch.
+> - This repository stays private while the branch exists. The branch is
+>   deleted before the repository is made public.
+> - Once a ContextVM release has CEP-75, Soapstone depends on that release,
+>   and the branch, this notice and the `../rs-sdk` setup go away.
+
 Status: in development. There are no releases; build the packages yourself, see
 [packaging](packaging/README.md).
 
@@ -247,9 +259,13 @@ limits:                        # defaults shown
 
 Rust 1.88 or newer. CEP-75 is not in a released ContextVM SDK yet, so the build
 expects a checkout of [rs-sdk](https://github.com/ContextVM/rs-sdk) with CEP-75
-support next to this repository, at `../rs-sdk`.
+support next to this repository, at `../rs-sdk`. For now that is this
+repository's `sdk` branch:
 
 ```sh
+git clone https://github.com/Origami74/soapstone.git
+git clone -b sdk https://github.com/Origami74/soapstone.git rs-sdk
+cd soapstone
 cargo build --release
 cargo test
 ```

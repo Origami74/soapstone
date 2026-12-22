@@ -9,6 +9,10 @@ The build needs a checkout of the ContextVM SDK with CEP-75 support, which is
 not in a release yet. Put it next to this repository, as `rs-sdk`, or point
 `SDK_DIR` at it. Both packages are built from the two checkouts as they are.
 
+For now the checkout is this repository's `sdk` branch, a temporary
+arrangement explained in the [README](../README.md):
+`git clone -b sdk https://github.com/Origami74/soapstone.git rs-sdk`.
+
 | Target | Result |
 |--------|--------|
 | `make -C packaging deb` | `deploy/soapstone_<version>_<arch>.deb` |
