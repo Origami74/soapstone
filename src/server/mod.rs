@@ -17,6 +17,8 @@ use contextvm_sdk::transport::oversized_transfer::OversizedTransferConfig;
 use contextvm_sdk::transport::server::{
     NostrServerTransport, NostrServerTransportConfig, TransportAuthorizationConfig,
 };
+use nostr::nips::nip19::{Nip19Profile, ToBech32};
+use nostr::{PublicKey, RelayUrl};
 use rmcp::ServiceExt;
 
 pub use tools::Tools;
@@ -38,6 +40,9 @@ pub enum ServeError {
     /// The configuration names no relay.
     #[error("no relays configured")]
     NoRelays,
+    /// The server's address cannot be encoded.
+    #[error("server address: {0}")]
+    Address(String),
     /// The server key.
     #[error(transparent)]
     Key(#[from] keyfile::KeyFileError),
@@ -47,6 +52,26 @@ pub enum ServeError {
     /// The transport.
     #[error("transport: {0}")]
     Transport(String),
+}
+
+/// The server's npub, and its nprofile with `relays`. A server that is not
+/// announced can only be reached by someone who was given these.
+pub fn address(public_key: PublicKey, relays: &[String]) -> Result<(String, String), ServeError> {
+    if relays.is_empty() {
+        return Err(ServeError::NoRelays);
+    }
+    let relays = relays
+        .iter()
+        .map(|relay| RelayUrl::parse(relay).map_err(|e| ServeError::Address(e.to_string())))
+        .collect::<Result<Vec<_>, _>>()?;
+    let npub = match public_key.to_bech32() {
+        Ok(npub) => npub,
+        Err(never) => match never {},
+    };
+    let nprofile = Nip19Profile::new(public_key, relays)
+        .to_bech32()
+        .map_err(|e| ServeError::Address(e.to_string()))?;
+    Ok((npub, nprofile))
 }
 
 /// The transport settings. Announcements, when on, go to `relays` only.
@@ -96,7 +121,7 @@ pub async fn serve(
     }
     let path = keyfile::locate(config.server_key_file.as_deref(), credentials)?;
     let keys = keyfile::load(&path, credentials)?;
-    let public_key = keys.public_key();
+    let (npub, nprofile) = address(keys.public_key(), &config.relays)?;
     let service =
         Arc::new(Service::open(config, credentials).map_err(|e| ServeError::Service(chain(&e)))?);
     let transport = NostrServerTransport::new(
@@ -109,7 +134,7 @@ pub async fn serve(
         .serve(transport)
         .await
         .map_err(|e| ServeError::Transport(e.to_string()))?;
-    tracing::info!(pubkey = %public_key, "serving");
+    tracing::info!(%npub, %nprofile, relays = ?config.relays, "serving");
 
     let cancel = running.cancellation_token();
     let mut waiting = std::pin::pin!(running.waiting());

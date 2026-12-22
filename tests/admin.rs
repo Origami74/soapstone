@@ -4,7 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use nostr::Keys;
+use nostr::nips::nip19::{FromBech32, Nip19Profile, ToBech32};
+use nostr::{Keys, RelayUrl};
 use soapstone::Service;
 use soapstone::config::Config;
 use soapstone::keyfile::{self, KeyFileError};
@@ -68,6 +69,39 @@ fn bootstraps_keys_and_the_first_box() {
     assert!(service.is_known(&owner).unwrap());
     let log = service.audit_log("project").unwrap();
     assert!(log.iter().all(|entry| entry.actor.is_none()));
+}
+
+#[test]
+fn prints_the_address_of_the_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = dir.path().join("server.key");
+    let keys = keyfile::create(&key).unwrap();
+    let config_path = dir.path().join("config.yaml");
+    let yaml = format!(
+        "database: db\nserver_key_file: {}\nblossom_servers: []\n",
+        key.display()
+    );
+
+    // Without a relay there is no address to give out.
+    std::fs::write(&config_path, &yaml).unwrap();
+    assert!(!soapstone(&config_path, &["address"]).status.success());
+
+    let relay = "wss://relay.example.com";
+    std::fs::write(&config_path, format!("{yaml}relays: [\"{relay}\"]\n")).unwrap();
+    let output = soapstone(&config_path, &["address"]);
+    assert!(output.status.success(), "{output:?}");
+    let printed = String::from_utf8(output.stdout).unwrap();
+    let value = |name: &str| {
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(name))
+            .unwrap()
+    };
+    assert_eq!(value("server: "), keys.public_key().to_bech32().unwrap());
+    let profile = Nip19Profile::from_bech32(value("nprofile: ")).unwrap();
+    assert_eq!(profile.public_key, keys.public_key());
+    assert_eq!(profile.relays, [RelayUrl::parse(relay).unwrap()]);
+    assert_eq!(value("relay: "), relay);
 }
 
 #[test]

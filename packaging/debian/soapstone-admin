@@ -3,6 +3,7 @@
 #
 #   soapstone-admin init
 #   soapstone-admin create-box NAME --owner NPUB
+#   soapstone-admin address
 set -eu
 
 config=/etc/soapstone/config.yaml

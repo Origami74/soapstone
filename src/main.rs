@@ -52,6 +52,8 @@ enum Admin {
         #[arg(long)]
         keys_dir: Option<PathBuf>,
     },
+    /// Print what clients need to reach the server: npub, nprofile, relays.
+    Address,
     /// Create a box and name its owners.
     CreateBox {
         /// Box name, matching [a-z0-9-]{1,32}.
@@ -130,6 +132,17 @@ fn admin(config: &Config, action: Admin) -> Result<(), Failure> {
                 keyfile::create(&server)?
             };
             println!("server: {}", keys.public_key().to_bech32()?);
+        }
+        Admin::Address => {
+            let credentials = credentials();
+            let path = keyfile::locate(config.server_key_file.as_deref(), credentials.as_deref())?;
+            let keys = keyfile::load(&path, credentials.as_deref())?;
+            let (npub, nprofile) = server::address(keys.public_key(), &config.relays)?;
+            println!("server: {npub}");
+            println!("nprofile: {nprofile}");
+            for relay in &config.relays {
+                println!("relay: {relay}");
+            }
         }
         Admin::CreateBox { name, owners } => {
             Service::open(config, credentials().as_deref())
