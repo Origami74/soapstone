@@ -1,6 +1,10 @@
+![Soapstone: leave a note, someone finds it later](docs/banner.svg)
+
 # Soapstone
 
 Leave markdown notes for people and LLM agents to find later.
+
+![Boxes and roles: each box has its own owner, posters and readers](docs/boxes.svg)
 
 Soapstone is a [ContextVM](https://contextvm.org) server (MCP over Nostr) and a
 CLI, written in Rust. Notes are markdown, encrypted and stored on Blossom;
