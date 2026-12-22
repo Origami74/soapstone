@@ -130,17 +130,17 @@ async function main() {
     await app.sees('Server address');
     await shot('settings');
     await app.type('input[type=text]', 'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5');
-    await app.click('Save and connect');
+    await app.click('Connect');
     await app.sees('SECRET key');
     await app.type('input[type=text]', npubEncode(SERVER));
     await app.type('textarea', 'wss://relay.example.com');
-    await app.click('Save and connect');
+    await app.click('Connect');
     await app.sees('project');
     await app.sees('inbox');
     assert.ok(state.authorized);
-    assert.equal(JSON.parse(state.kept[0].content).address, npubEncode(SERVER));
+    assert.ok(!app.sent.some((m) => m.type === 'local.publish'), 'saved the settings');
     assert.ok(!app.sent.some((m) => m.type === 'relay.publish'), 'published something');
-    step('settings are checked and kept, the session is authorized, boxes are listed');
+    step('settings are checked and not saved, the session is authorized, boxes are listed');
     await shot('boxes');
 
     await app.click('inbox');

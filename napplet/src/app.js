@@ -1,7 +1,7 @@
 // The screens. Every string from the server or from Nostr goes in through
 // textContent (`h` makes text nodes), never as HTML.
 import { advertisedBlossom, checkDraft, cleanLine, isHex64, npubEncode, parseAcl, parseBlossomServers, parsePubkey, parseRelays, planAdd, planRemoval, revealHidden, ROLES, serverRef, shortNpub } from './core.js';
-import { loadSettings, PAGE_SIZE, profileStore, readBlob, saveSettings, soapstoneClient, postNote } from './client.js';
+import { forgetSettings, PAGE_SIZE, profileStore, readBlob, soapstoneClient, postNote } from './client.js';
 import { parseMarkdown, renderMarkdown } from './markdown.js';
 
 const DEFAULT_SEARCH_RELAYS = 'wss://relay.nostr.band\nwss://search.nos.today';
@@ -225,20 +225,13 @@ export function startApp(napplet, doc, win) {
     const blossom = h('textarea', { rows: 2, autocapitalize: 'none', spellcheck: 'false', placeholder: 'blossom.example.com', value: settings?.blossom ?? '' });
     const search = h('textarea', { rows: 3, autocapitalize: 'none', spellcheck: 'false', value: settings?.search ?? DEFAULT_SEARCH_RELAYS });
     const status = h('div', {});
-    const save = button('Save and connect', async () => {
+    const save = button('Connect', () => {
       const next = { address: address.value.trim(), relays: relays.value.trim(), blossom: blossom.value.trim(), search: search.value.trim() };
       try {
         check(next);
       } catch (error) {
         clear(status, errorBox(error));
         return;
-      }
-      save.disabled = true;
-      clear(status, h('p', { class: 'muted' }, 'Saving…'));
-      try {
-        await saveSettings(napplet, next);
-      } catch (error) {
-        await confirmAction({ title: 'Not remembered', lines: [`These settings work until you close the app: ${cleanLine(error.message, 200)}`], confirmLabel: 'Continue' });
       }
       connect(next);
     }, 'primary');
@@ -247,6 +240,7 @@ export function startApp(napplet, doc, win) {
       field('Server relays', 'One per line. Not needed with an nprofile.', relays),
       field('Blossom servers', 'Optional: the server says which it uses. https only.', blossom),
       field('Search relays', 'For finding people by name (NIP-50). What you type, and the keys of people shown, are sent to them.', search),
+      h('p', { class: 'muted small' }, 'Nothing here is saved: you enter it each time.'),
       save, status);
     if (stack.length) push('Settings', node, { settings: true });
     else reset('Settings', node, { settings: true });
@@ -707,16 +701,8 @@ export function startApp(napplet, doc, win) {
       return;
     }
     napplet.identity.getFollows?.().then((list) => { follows = new Set(list); }, () => {});
-    const saved = await loadSettings(napplet, me).catch(() => null);
+    await forgetSettings(napplet, me).catch(() => {});
     stack.length = 0;
-    if (saved) {
-      try {
-        connect(saved);
-        return;
-      } catch {
-        settings = saved;
-      }
-    }
     openSettings();
   }
 

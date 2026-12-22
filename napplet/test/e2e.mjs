@@ -96,7 +96,7 @@ try {
 
   await app.type('input[type=text]', npubEncode(server));
   await app.type('textarea', relay.replace('ws:', 'wss:'));
-  await app.click('Save and connect');
+  await app.click('Connect');
   await app.click('demo');
   await app.sees('Load newer notes');
   await app.click('Load newer notes');

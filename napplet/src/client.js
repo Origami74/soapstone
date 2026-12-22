@@ -1,5 +1,5 @@
 // Everything that goes through the shell: the Soapstone server over NAP-CVM,
-// note blobs, profiles and remembered settings. `napplet` is window.napplet.
+// note blobs and profiles. `napplet` is window.napplet.
 import { advertisedBlossom, blossomUrl, decryptBlob, encryptNote, httpsHost, isHex64, matchProfile, MAX_BLOB_BYTES, parseProfile, toolResult, ToolError } from './core.js';
 
 /**
@@ -68,30 +68,25 @@ export async function readBlob(napplet, ref, servers) {
   return decryptBlob(new Uint8Array(await file.arrayBuffer()), ref.sha256, ref.key);
 }
 
-export async function loadSettings(napplet, me) {
-  if (!me || !napplet.relay) return null;
+/**
+ * Nothing is remembered: the server's address would sit unencrypted on the
+ * relay. Earlier versions kept it there, so what they left is replaced with an
+ * empty event.
+ */
+export async function forgetSettings(napplet, me) {
+  if (!me || !napplet.relay || !napplet.local) return;
   const found = await napplet.relay.query({ kinds: [SETTINGS_KIND], authors: [me], '#d': [SETTINGS_D], limit: 1 });
-  const events = found.map((item) => item.event ?? item)
-    .filter((e) => e.pubkey === me && e.kind === SETTINGS_KIND)
-    .sort((a, b) => b.created_at - a.created_at);
-  try {
-    const data = JSON.parse(events[0].content);
-    return typeof data?.address === 'string' ? data : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Kept on this phone only (NAP-LOCAL): nothing is published. */
-export async function saveSettings(napplet, settings) {
-  if (!napplet.local) throw new Error('this shell cannot keep settings');
+  const kept = found.map((item) => item.event ?? item)
+    .filter((e) => e.pubkey === me && e.kind === SETTINGS_KIND && e.content);
+  if (!kept.length) return;
+  const newest = Math.max(...kept.map((e) => e.created_at));
   const result = await napplet.local.publish({
     kind: SETTINGS_KIND,
-    created_at: Math.floor(Date.now() / 1000),
+    created_at: Math.max(Math.floor(Date.now() / 1000), newest + 1),
     tags: [['d', SETTINGS_D]],
-    content: JSON.stringify(settings),
+    content: '',
   });
-  if (!result.ok) throw new Error(result.error || 'the settings were not saved');
+  if (!result.ok) throw new Error(result.error || 'the old settings were not removed');
 }
 
 /**

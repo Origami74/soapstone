@@ -19,10 +19,10 @@ be one the Soapstone server fetches from.
 
 ## Using it
 
-On first start enter the server's `nprofile` (or `npub` and relays). The server
-says which Blossom servers it uses; you can name others. The settings are kept on the phone only, as a
-kind 30078 event through `local.publish`. Other apps you let read your relay can
-see it. The server must have your npub in a box.
+On every start enter the server's `nprofile` (or `npub` and relays). The server
+says which Blossom servers it uses; you can name others. Nothing is saved: the
+shell offers no private storage, and an event on the relay would be readable by
+other apps you let read it. The server must have your npub in a box.
 
 Limits that come from the shell:
 

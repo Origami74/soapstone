@@ -730,7 +730,7 @@ function renderMarkdown(tree, doc, onLink) {
 }
 
 // Everything that goes through the shell: the Soapstone server over NAP-CVM,
-// note blobs, profiles and remembered settings. `napplet` is window.napplet.
+// note blobs and profiles. `napplet` is window.napplet.
 
 /**
  * Encrypts, uploads and posts. The shell uploads to the user's own Blossom
@@ -798,30 +798,25 @@ async function readBlob(napplet, ref, servers) {
   return decryptBlob(new Uint8Array(await file.arrayBuffer()), ref.sha256, ref.key);
 }
 
-async function loadSettings(napplet, me) {
-  if (!me || !napplet.relay) return null;
+/**
+ * Nothing is remembered: the server's address would sit unencrypted on the
+ * relay. Earlier versions kept it there, so what they left is replaced with an
+ * empty event.
+ */
+async function forgetSettings(napplet, me) {
+  if (!me || !napplet.relay || !napplet.local) return;
   const found = await napplet.relay.query({ kinds: [SETTINGS_KIND], authors: [me], '#d': [SETTINGS_D], limit: 1 });
-  const events = found.map((item) => item.event ?? item)
-    .filter((e) => e.pubkey === me && e.kind === SETTINGS_KIND)
-    .sort((a, b) => b.created_at - a.created_at);
-  try {
-    const data = JSON.parse(events[0].content);
-    return typeof data?.address === 'string' ? data : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Kept on this phone only (NAP-LOCAL): nothing is published. */
-async function saveSettings(napplet, settings) {
-  if (!napplet.local) throw new Error('this shell cannot keep settings');
+  const kept = found.map((item) => item.event ?? item)
+    .filter((e) => e.pubkey === me && e.kind === SETTINGS_KIND && e.content);
+  if (!kept.length) return;
+  const newest = Math.max(...kept.map((e) => e.created_at));
   const result = await napplet.local.publish({
     kind: SETTINGS_KIND,
-    created_at: Math.floor(Date.now() / 1000),
+    created_at: Math.max(Math.floor(Date.now() / 1000), newest + 1),
     tags: [['d', SETTINGS_D]],
-    content: JSON.stringify(settings),
+    content: '',
   });
-  if (!result.ok) throw new Error(result.error || 'the settings were not saved');
+  if (!result.ok) throw new Error(result.error || 'the old settings were not removed');
 }
 
 /**
@@ -1133,20 +1128,13 @@ function startApp(napplet, doc, win) {
     const blossom = h('textarea', { rows: 2, autocapitalize: 'none', spellcheck: 'false', placeholder: 'blossom.example.com', value: settings?.blossom ?? '' });
     const search = h('textarea', { rows: 3, autocapitalize: 'none', spellcheck: 'false', value: settings?.search ?? DEFAULT_SEARCH_RELAYS });
     const status = h('div', {});
-    const save = button('Save and connect', async () => {
+    const save = button('Connect', () => {
       const next = { address: address.value.trim(), relays: relays.value.trim(), blossom: blossom.value.trim(), search: search.value.trim() };
       try {
         check(next);
       } catch (error) {
         clear(status, errorBox(error));
         return;
-      }
-      save.disabled = true;
-      clear(status, h('p', { class: 'muted' }, 'Saving…'));
-      try {
-        await saveSettings(napplet, next);
-      } catch (error) {
-        await confirmAction({ title: 'Not remembered', lines: [`These settings work until you close the app: ${cleanLine(error.message, 200)}`], confirmLabel: 'Continue' });
       }
       connect(next);
     }, 'primary');
@@ -1155,6 +1143,7 @@ function startApp(napplet, doc, win) {
       field('Server relays', 'One per line. Not needed with an nprofile.', relays),
       field('Blossom servers', 'Optional: the server says which it uses. https only.', blossom),
       field('Search relays', 'For finding people by name (NIP-50). What you type, and the keys of people shown, are sent to them.', search),
+      h('p', { class: 'muted small' }, 'Nothing here is saved: you enter it each time.'),
       save, status);
     if (stack.length) push('Settings', node, { settings: true });
     else reset('Settings', node, { settings: true });
@@ -1615,16 +1604,8 @@ function startApp(napplet, doc, win) {
       return;
     }
     napplet.identity.getFollows?.().then((list) => { follows = new Set(list); }, () => {});
-    const saved = await loadSettings(napplet, me).catch(() => null);
+    await forgetSettings(napplet, me).catch(() => {});
     stack.length = 0;
-    if (saved) {
-      try {
-        connect(saved);
-        return;
-      } catch {
-        settings = saved;
-      }
-    }
     openSettings();
   }
 

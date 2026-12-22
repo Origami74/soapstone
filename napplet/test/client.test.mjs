@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSettings, profileStore, readBlob, saveSettings, soapstoneClient } from '../src/client.js';
+import { forgetSettings, profileStore, readBlob, soapstoneClient } from '../src/client.js';
 import { noteBlob } from './helpers.mjs';
 
 const ok = (value) => ({ result: { content: [{ type: 'text', text: JSON.stringify(value) }] } });
@@ -44,17 +44,20 @@ test('asks the shell for the blob the note names, and checks it', async () => {
   await assert.rejects(readBlob(napplet, { sha256: 'f'.repeat(64), key }, []), /not the blob/);
 });
 
-test('settings are kept on the phone only', async () => {
+test('settings an earlier version kept are emptied', async () => {
   const me = 'a'.repeat(64);
   const kept = [];
   const napplet = {
-    local: { publish: async (e) => { kept.push({ ...e, pubkey: me }); return { ok: true }; } },
-    relay: { query: async () => kept.map((event) => ({ event })), publish: () => assert.fail('published') },
+    local: { publish: async (e) => { kept.unshift({ ...e, pubkey: me }); return { ok: true }; } },
+    relay: { query: async () => kept.slice(0, 1).map((event) => ({ event })), publish: () => assert.fail('published') },
   };
-  assert.equal(await loadSettings(napplet, me), null);
-  await saveSettings(napplet, { address: 'npub1x' });
-  assert.deepEqual(await loadSettings(napplet, me), { address: 'npub1x' });
-  await assert.rejects(saveSettings({ local: { publish: async () => ({ ok: false, error: 'no' }) } }, {}), /no/);
+  await forgetSettings(napplet, me);
+  assert.equal(kept.length, 0, 'wrote with nothing to remove');
+  kept.push({ kind: 30078, pubkey: me, created_at: 4e9, content: '{"address":"npub1x"}' });
+  await forgetSettings(napplet, me);
+  assert.deepEqual([kept[0].content, kept[0].created_at], ['', 4e9 + 1]);
+  await forgetSettings(napplet, me);
+  assert.equal(kept.length, 2);
 });
 
 test('search takes local and search-relay answers and filters them', async () => {
