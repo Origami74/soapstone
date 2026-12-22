@@ -4,4 +4,5 @@
 #![warn(missing_docs)]
 
 pub mod crypto;
+pub mod sanitize;
 pub mod validate;
