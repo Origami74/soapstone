@@ -1,4 +1,4 @@
-![Soapstone: leave a note, someone finds it later](docs/banner.svg)
+![Soapstone: no pings, just pages](docs/banner.svg)
 
 # Soapstone
 
