@@ -92,6 +92,8 @@ pub fn transport_config(
         });
     let mut oversized = OversizedTransferConfig::default();
     oversized.max_transfer_bytes = MAX_REQUEST_BYTES;
+    // Per caller, and each one is held in memory.
+    oversized.max_concurrent_transfers = 4;
     let config = NostrServerTransportConfig::default()
         .with_relay_urls(relays)
         .with_encryption_mode(EncryptionMode::Required)

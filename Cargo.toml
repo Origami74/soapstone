@@ -49,7 +49,9 @@ serde_yaml_ng = "0.10"
 sha2 = "0.10"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
-tracing = "0.1"
+# No trace logging in release builds: it would write whole messages, note keys
+# included, to the log.
+tracing = { version = "0.1", features = ["release_max_level_debug"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1"
 zeroize = "1"
