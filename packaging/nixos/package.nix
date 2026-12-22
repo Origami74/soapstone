@@ -45,6 +45,12 @@ lib.throwIfNot (builtins.pathExists (sdkPath + "/Cargo.toml"))
         chmod -R u+w rs-sdk
       '';
 
+      # nixpkgs asks for the system SQLite; use the bundled copy, as the other
+      # builds do.
+      preBuild = ''
+        export LIBSQLITE3_SYS_USE_PKG_CONFIG=0
+      '';
+
       # `cargo test` is run in development; the package build only builds.
       doCheck = false;
 
