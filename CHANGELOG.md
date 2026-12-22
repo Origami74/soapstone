@@ -20,3 +20,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Servers are unannounced unless the configuration says otherwise.
 - A Debian package, a Nix package and a NixOS module.
 - Agent skills for use with and without the command line client.
+- Clients that ask for explicit payment gating are accepted, although nothing
+  is paid.

@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use contextvm_sdk::core::authorization::AuthorizationMode;
 use contextvm_sdk::core::types::{EncryptionMode, ServerInfo};
+use contextvm_sdk::payments::PaymentInteractionPolicy;
 use contextvm_sdk::transport::oversized_transfer::OversizedTransferConfig;
 use contextvm_sdk::transport::server::{
     NostrServerTransport, NostrServerTransportConfig, TransportAuthorizationConfig,
@@ -126,12 +127,15 @@ pub async fn serve(
     let (npub, nprofile) = address(keys.public_key(), &config.relays)?;
     let service =
         Arc::new(Service::open(config, credentials).map_err(|e| ServeError::Service(chain(&e)))?);
-    let transport = NostrServerTransport::new(
+    let mut transport = NostrServerTransport::new(
         keys,
         transport_config(service.clone(), config.relays.clone(), config.announce),
     )
     .await
     .map_err(|e| ServeError::Transport(e.to_string()))?;
+    // Nothing here is paid. Without this the SDK refuses a client that asks
+    // for explicit gating (CEP-8), which some send to every server.
+    transport.set_supported_payment_interaction(PaymentInteractionPolicy::Optional);
     let running = Tools::new(service)
         .serve(transport)
         .await
