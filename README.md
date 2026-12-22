@@ -15,8 +15,8 @@ the server keeps an index and the keys. Access is by Nostr pubkey.
   request.
 - **Markdown only.** Every note is validated on post; raw HTML is refused.
 
-Status: in development. The server and the command line client work;
-packaging is not done.
+Status: in development. There are no releases; build the packages yourself, see
+[packaging](packaging/README.md).
 
 ## Command line
 
@@ -113,9 +113,17 @@ missing, and prints the server's npub. `create-box` makes the first box and its
 owner; from then on everything goes through the tools. `--config` defaults to
 `/etc/soapstone/config.yaml`. Logging follows `RUST_LOG`.
 
-The server key is a file holding an nsec or 64 hex characters, named by
-`server_key_file`, or else the systemd credential `server.key`
-(`LoadCredential=server.key:/path/to/key`).
+The server has two keys, each in a file only its owner can read, or passed as a
+systemd credential:
+
+- the server key, an nsec or 64 hex characters: `server_key_file`, or else the
+  credential `server.key`;
+- the master key, 64 hex characters, which encrypts the note keys in the
+  database: `master_key_file`, or else the credential `master.key`.
+
+`init --keys-dir <dir>` creates, in that directory, the ones the configuration
+names no file for. Back both up: without the master key the notes cannot be
+read. The [packages](packaging/README.md) set this up.
 
 ## The server
 
@@ -177,13 +185,13 @@ is up to whoever uploaded it.
 
 ## Configuration
 
-The server reads YAML. `database`, `master_key_file` and `blossom_servers` are
-required, and `serve` needs `relays`. Unknown fields are refused.
+The server reads YAML. `database` and `blossom_servers` are required, and
+`serve` needs `relays`. Unknown fields are refused.
 
 ```yaml
 database: /var/lib/soapstone/soapstone.db
-master_key_file: /etc/soapstone/master.key   # 64 hex characters, mode 0600
-server_key_file: /etc/soapstone/server.key   # or the credential server.key
+master_key_file: /path/to/master.key         # or the credential master.key
+server_key_file: /path/to/server.key         # or the credential server.key
 relays:
   - wss://relay.example.com
 announce: false                              # the default
