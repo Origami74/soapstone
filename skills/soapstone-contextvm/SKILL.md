@@ -111,7 +111,9 @@ Public keys are npub or hex in, npub out. `?` marks optional arguments.
 - `note_get`'s `untrusted_data` is the same shape, with `note` holding `id`,
   `created_at`, `reply_to`, `bidi_warning`, `blob` and `attachments`.
 
-Delete notes and change access only when the user asked.
+Delete notes and change access only when the user asked. After deleting
+someone else's note, leave its blobs alone: the note may name one you uploaded
+for something else.
 
 **Pages.** `note_list` is oldest first. While `next` is a number, call again
 with `after=<next>` and the same filters. `since` is Unix time.

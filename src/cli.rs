@@ -12,7 +12,7 @@ use soapstone::client::config::{ClientConfig, Remote, UploadSigner, default_path
 use soapstone::client::connection::{Connection, DEFAULT_TIMEOUT, Options};
 use soapstone::client::secrets::Storage;
 use soapstone::client::signer::{self, Pairing};
-use soapstone::client::{Error, Result, blossom, notes, now, random_hex, render};
+use soapstone::client::{Error, Result, notes, now, random_hex, render};
 use soapstone::model::Role;
 use soapstone::sanitize::terminal_line;
 use soapstone::validate::BodyRules;
@@ -484,17 +484,11 @@ pub fn run(command: Command) -> Result<()> {
             let context = Context::new(opts)?;
             let target = context.target(&remote)?;
             let servers = context.config.blossom_for(&target.remote).ok();
+            let servers = servers.filter(|_| target.may_delete);
+            let me = target.options.identity.public_key();
             let removed = connected(target.options, async |c| {
-                let deleted = c.note_delete(&target.box_name, &id).await?;
-                let mut removed = 0;
-                if let Some(servers) = servers.filter(|_| target.may_delete) {
-                    for hash in &deleted.blobs {
-                        // Best effort: without its key the blob is unreadable.
-                        let done = blossom::delete(servers, target.upload.as_ref(), hash).await;
-                        removed += usize::from(done.unwrap_or(false));
-                    }
-                }
-                Ok((removed, deleted.blobs.len()))
+                let upload = target.upload.as_ref();
+                notes::delete(c, servers, upload, me, &target.box_name, &id).await
             })?;
             print(&format!(
                 "deleted {id}; {} of {} blobs removed from Blossom\n",

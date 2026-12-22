@@ -242,7 +242,9 @@ impl<'a> Tx<'a> {
 
     pub fn has_blob(&self, box_id: i64, hash: &BlobHash) -> Result<bool> {
         Ok(self.tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM notes WHERE box_id = ?1 AND blob_sha256 = ?2)",
+            "SELECT EXISTS (SELECT 1 FROM notes WHERE box_id = ?1 AND blob_sha256 = ?2)
+                 OR EXISTS (SELECT 1 FROM attachments a JOIN notes n ON n.id = a.note_id
+                     WHERE n.box_id = ?1 AND a.blob_sha256 = ?2)",
             params![box_id, hash.to_hex()],
             |r| r.get(0),
         )?)

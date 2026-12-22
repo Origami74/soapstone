@@ -564,3 +564,28 @@ fn a_change_is_accepted_once_and_only_while_fresh() {
     f.clock.advance(1);
     assert!(matches!(accept("one", START), Err(Error::Invalid(_))));
 }
+
+/// Whoever uploaded a blob may remove it when their note is deleted, so no
+/// second note may rest on it.
+#[tokio::test]
+async fn a_blob_belongs_to_one_note_in_a_box() {
+    let f = Fixture::new();
+    let (body, attachment) = (f.upload("body"), f.upload("attached"));
+    let mut request = post(BOX, body.clone());
+    request.attachments = vec![attachment.clone()];
+    f.service.note_post(&f.owner, request).await.unwrap();
+
+    let fresh = f.upload("fresh");
+    for (blob, extra) in [
+        (attachment.clone(), None),
+        (fresh.clone(), Some(body)),
+        (fresh, Some(attachment)),
+    ] {
+        let mut request = post(BOX, blob);
+        request.attachments = extra.into_iter().collect();
+        assert!(matches!(
+            f.service.note_post(&f.poster, request).await,
+            Err(Error::Conflict(_))
+        ));
+    }
+}

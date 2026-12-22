@@ -95,8 +95,8 @@ At least one of your Blossom servers must be one the Soapstone server fetches
 from. Uploads carry a signed authorization (BUD-02). With `auto`, a local key
 signs them, and with a remote signer a throwaway key does, so the signer is not
 asked for every blob. Blossom lets only the uploader delete, so `delete` removes
-blobs only when your account signed their upload; either way the server forgets
-their keys.
+blobs only of your own notes, and only when your account signed their upload;
+either way the server forgets their keys.
 
 ## Running a server
 
@@ -201,6 +201,8 @@ a person can hold several. Being an admin gives no rights in a box.
 | `acl_set` | yes | no | no |
 
 So a poster in someone's inbox cannot read what others left there.
+
+A blob can be part of only one note in a box.
 
 Deleting a note removes its key from the server. Removing the blob from Blossom
 is up to whoever uploaded it.

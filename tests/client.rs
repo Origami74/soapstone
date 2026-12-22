@@ -25,8 +25,8 @@ use soapstone::client::connection::{Connection, Options};
 use soapstone::client::secrets::{MemoryStore, SecretStore, Storage, Stores};
 use soapstone::client::{blossom, notes};
 use soapstone::config::Limits;
-use soapstone::crypto::BlobHash;
-use soapstone::model::Role;
+use soapstone::crypto::{BlobHash, NoteKey, encrypt};
+use soapstone::model::{BlobRef, Role};
 use soapstone::server::{Tools, transport_config};
 use soapstone::service::SystemClock;
 use soapstone::store::{MasterKey, Store};
@@ -576,4 +576,57 @@ fn remotes_are_checked_and_saved() {
     assert_eq!(loaded.remote("project").unwrap().box_name, BOX);
     std::fs::write(&path, "nsec: oops\n").unwrap();
     assert!(ClientConfig::load(&path).is_err());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn deleting_anothers_note_keeps_their_blobs() {
+    let world = World::new(Limits::default()).await;
+    let owner = world.local(&world.owner).await;
+    let poster_keys = Keys::generate();
+    owner
+        .acl_set(BOX, &[(poster_keys.public_key(), Role::Poster)], &[])
+        .await
+        .unwrap();
+    let poster = world.local(&poster_keys).await;
+
+    // The poster's note names a blob that the owner uploaded elsewhere.
+    let key = NoteKey::generate().unwrap();
+    let data = encrypt(&key, b"the owner's text\n").unwrap();
+    blossom::upload(&world.servers, &world.owner, &data)
+        .await
+        .unwrap();
+    let blob = BlobRef {
+        sha256: BlobHash::of(&data),
+        key,
+    };
+    let posted = poster.note_post(BOX, &blob, &[], &[], None).await.unwrap();
+
+    let (removed, total) = notes::delete(
+        &owner,
+        Some(&world.servers),
+        &world.owner,
+        world.owner.public_key(),
+        BOX,
+        &posted.id,
+    )
+    .await
+    .unwrap();
+    assert_eq!((removed, total), (0, 1));
+    assert_eq!(world.blobs.lock().unwrap().len(), 1);
+
+    // One's own blobs go, with or without the right to read the box.
+    for (connection, keys) in [(&owner, &world.owner), (&poster, &poster_keys)] {
+        let id = post(&world, connection, keys, "mine\n", &[]).await;
+        let done = notes::delete(
+            connection,
+            Some(&world.servers),
+            keys,
+            keys.public_key(),
+            BOX,
+            &id,
+        )
+        .await
+        .unwrap();
+        assert_eq!(done, (1, 1));
+    }
 }

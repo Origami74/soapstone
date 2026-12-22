@@ -393,8 +393,10 @@ impl Service {
         {
             return Err(Error::Invalid("reply_to is not a note in this box"));
         }
-        if tx.has_blob(id, &draft.blobs[0].sha256)? {
-            return Err(Error::Conflict("this blob is already posted in the box"));
+        for blob in &draft.blobs {
+            if tx.has_blob(id, &blob.sha256)? {
+                return Err(Error::Conflict("this blob is already posted in the box"));
+            }
         }
         let (notes, used) = tx.usage(id, None)?;
         if notes >= limits.max_notes_per_box || used + bytes > limits.max_bytes_per_box {

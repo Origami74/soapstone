@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use nostr::{Keys, NostrSigner};
+use nostr::{Keys, NostrSigner, PublicKey};
 
 use super::account::Identity;
 use super::config::UploadSigner;
@@ -96,6 +96,35 @@ pub async fn post(
             Err(error)
         }
     }
+}
+
+/// Deletes a note, then asks the Blossom `servers` to drop its blobs if the
+/// note is `me`'s own: another author's note may name a blob that `signer`
+/// uploaded for something else. Returns how many blobs were removed, of how
+/// many.
+pub async fn delete(
+    connection: &Connection,
+    servers: Option<&[String]>,
+    signer: &dyn NostrSigner,
+    me: PublicKey,
+    box_name: &str,
+    id: &str,
+) -> Result<(usize, usize)> {
+    let own = match connection.note_get(box_name, id).await {
+        Ok(note) => note.author == me,
+        // Without the right to read, only one's own notes can be deleted.
+        Err(error) => error.to_string().starts_with("server: not allowed"),
+    };
+    let deleted = connection.note_delete(box_name, id).await?;
+    let mut removed = 0;
+    if let Some(servers) = servers.filter(|_| own) {
+        for hash in &deleted.blobs {
+            // Best effort: without its key the blob is unreadable.
+            let done = blossom::delete(servers, signer, hash).await;
+            removed += usize::from(done.unwrap_or(false));
+        }
+    }
+    Ok((removed, deleted.blobs.len()))
 }
 
 /// A note's text, fetched and checked.
