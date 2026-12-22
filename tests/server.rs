@@ -476,3 +476,50 @@ async fn an_announced_server_announces() {
     };
     tokio::time::timeout(WAIT, announced).await.unwrap();
 }
+
+/// Anyone on a relay can keep the messages it carried and send them again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_old_change_is_not_made_twice() {
+    let world = World::new(false, Limits::default()).await;
+    let owner = world.direct(&world.owner).await;
+    let newcomer = Keys::generate();
+    let change =
+        |verb: &str| json!({ "box": BOX, verb: [{ "pubkey": npub(&newcomer), "role": "reader" }] });
+    let before = world.relay.stored_events().await.len();
+    call(&owner, "acl_set", change("add")).await.unwrap();
+    let recorded = world.relay.stored_events().await.split_off(before);
+    call(&owner, "acl_set", change("remove")).await.unwrap();
+
+    // A new server over the same data gets the recorded messages again.
+    let transport = NostrServerTransport::with_relay_pool(
+        transport_config(world.service.clone(), vec![RELAY.into()], false),
+        Arc::new(world.relay.linked_with_keys(world.relay.mock_keys())) as Arc<dyn RelayPoolTrait>,
+    )
+    .await
+    .unwrap();
+    let tools = Tools::new(world.service.clone());
+    tokio::spawn(async move { tools.serve(transport).await.unwrap().waiting().await });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let server = world.server.to_hex();
+    for event in recorded {
+        // What went to the server, not its answers.
+        if event.tags.public_keys().any(|key| key.to_hex() == server) {
+            world.relay.publish_event(&event).await.unwrap();
+        }
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    let readers = world
+        .service
+        .acl_get(&world.owner.public_key(), common::box_ref(BOX))
+        .unwrap()
+        .readers;
+    assert_eq!(readers, [world.reader.public_key()]);
+    // The log shows the change made once.
+    let added = world.service.audit_log(BOX).unwrap();
+    let added = added
+        .iter()
+        .filter(|e| e.action == "acl_add" && e.detail.ends_with(&newcomer.public_key().to_hex()))
+        .count();
+    assert_eq!(added, 1);
+}

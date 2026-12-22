@@ -139,5 +139,6 @@ Errors go to standard error, with a non-zero exit status.
 | `the server did not answer in time` | Wrong npub or relays, or the server is down. `--timeout <seconds>` waits longer. |
 | `no relay for this server` | Use an nprofile with relays, or `remote add ... --relay`. |
 | `no Blossom server` | Set one, see above. |
+| `too old or from the future` | This machine's or the server's clock is wrong. |
 
 `RUST_LOG=debug` shows what the SDK is doing.

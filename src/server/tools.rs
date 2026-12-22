@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use contextvm_sdk::transport::server::AuthPubkey;
+use contextvm_sdk::transport::server::{AuthPubkey, InboundEvent};
 use nostr::PublicKey;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, ErrorData, ServerCapabilities, ServerConfig};
@@ -40,6 +40,17 @@ fn caller(context: &RequestContext<RoleServer>) -> Result<PublicKey, ErrorData> 
         .ok_or_else(|| ErrorData::invalid_request("no authenticated identity", None))
 }
 
+/// The id and time of the event the caller signed, for a tool that changes
+/// something. A request reassembled from fragments has no single event, and so
+/// cannot be told from a repeated one.
+fn signed(context: &RequestContext<RoleServer>) -> Result<(String, u64)> {
+    context
+        .extensions
+        .get::<InboundEvent>()
+        .map(|event| (event.0.id.to_hex(), event.0.created_at.as_secs()))
+        .ok_or(Error::Invalid("a change must fit in one message"))
+}
+
 /// A tool result. Faults on the server are logged and not described.
 fn reply<T: Serialize>(outcome: Result<T>) -> CallToolResult {
     let text = outcome.and_then(|value| serde_json::to_string(&value).map_err(Error::internal));
@@ -72,6 +83,22 @@ impl Tools {
         let outcome = tokio::task::spawn_blocking(move || work(&service, &caller)).await;
         Ok(reply(outcome.unwrap_or_else(|e| Err(Error::internal(e)))))
     }
+
+    /// Like [`Self::run`], for work that changes something: a request is
+    /// acted on only once.
+    async fn change<T: Serialize + Send + 'static>(
+        &self,
+        context: RequestContext<RoleServer>,
+        work: impl FnOnce(&Service, &PublicKey) -> Result<T> + Send + 'static,
+    ) -> Result<CallToolResult, ErrorData> {
+        let event = signed(&context);
+        self.run(context, |service, caller| {
+            let (id, created_at) = event?;
+            service.accept_change(caller, &id, created_at)?;
+            work(service, caller)
+        })
+        .await
+    }
 }
 
 #[tool_router]
@@ -94,7 +121,7 @@ impl Tools {
         Parameters(request): Parameters<BoxCreate>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run(context, |service, caller| {
+        self.change(context, |service, caller| {
             service.box_create(caller, request)
         })
         .await
@@ -126,7 +153,7 @@ impl Tools {
         Parameters(request): Parameters<TagDescribe>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run(context, |service, caller| {
+        self.change(context, |service, caller| {
             service.tag_describe(caller, request)
         })
         .await
@@ -143,11 +170,14 @@ impl Tools {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
         let caller = caller(&context)?;
+        let event = signed(&context);
         let service = self.service.clone();
         // Posting waits on the network between its database steps, so the
         // whole future is driven from a blocking thread.
         let runtime = tokio::runtime::Handle::current();
         let outcome = tokio::task::spawn_blocking(move || {
+            let (id, created_at) = event?;
+            service.accept_change(&caller, &id, created_at)?;
             runtime.block_on(service.note_post(&caller, request))
         })
         .await;
@@ -198,7 +228,7 @@ impl Tools {
         Parameters(request): Parameters<NoteRef>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run(context, |service, caller| {
+        self.change(context, |service, caller| {
             service.note_delete(caller, request)
         })
         .await
@@ -227,7 +257,7 @@ impl Tools {
         Parameters(request): Parameters<AclSet>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run(context, |service, caller| service.acl_set(caller, request))
+        self.change(context, |service, caller| service.acl_set(caller, request))
             .await
     }
 }

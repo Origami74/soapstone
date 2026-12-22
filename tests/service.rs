@@ -542,3 +542,25 @@ fn requests_deserialize_from_tool_arguments() {
         serde_json::from_value::<BoxRef>(serde_json::json!({ "box": "a", "extra": 1 })).is_err()
     );
 }
+
+#[test]
+fn a_change_is_accepted_once_and_only_while_fresh() {
+    let f = Fixture::new();
+    let accept = |id: &str, at: u64| f.service.accept_change(&f.owner, id, at);
+    accept("one", START).unwrap();
+    assert!(matches!(accept("one", START), Err(Error::Conflict(_))));
+    accept("ahead", START + 60).unwrap();
+    assert!(matches!(
+        accept("late", START - 601),
+        Err(Error::Invalid(_))
+    ));
+    assert!(matches!(
+        accept("early", START + 121),
+        Err(Error::Invalid(_))
+    ));
+    // Forgotten only once it is too old to be taken anyway.
+    f.clock.advance(600);
+    assert!(matches!(accept("one", START), Err(Error::Conflict(_))));
+    f.clock.advance(1);
+    assert!(matches!(accept("one", START), Err(Error::Invalid(_))));
+}

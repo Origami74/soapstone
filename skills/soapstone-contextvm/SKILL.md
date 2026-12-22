@@ -50,6 +50,9 @@ soapstone admin --config config.yaml address   # packages: sudo soapstone-admin 
     apps. It needs a client and SDK that implement CEP-75, which released SDKs
     may not; see the [README](../../README.md#building).
   - Anyone else gets `-32044 Authorization Required`.
+- **Changes**: `box_create`, `tag_describe`, `note_post`, `note_delete` and
+  `acl_set` are acted on once, from an event at most 10 minutes old; keep your
+  clock right and send each call in one message. Retry by making a new call.
 - **Large results**: a full `note_list` page can exceed one Nostr event. Pass a
   small `limit`, or use a client with oversized transfer (CEP-22).
 

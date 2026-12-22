@@ -157,6 +157,11 @@ is always the one the transport authenticated, never an argument or metadata
 from the client. There is no transport allowlist: the lists can change at any
 time and are checked on every call.
 
+A tool call that changes something is acted on once, and only while the signed
+event is at most 10 minutes old (and at most 2 minutes ahead), so that a message
+kept by someone on a relay cannot be sent again. The clocks of clients and
+server must agree that well, and the call must fit in one message.
+
 Results that carry other people's text (`note_list`, `note_get`, `tag_list`)
 have a `warning` and put that text under `untrusted_data`, with the author, box
 and tags of each note. A full `note_list` page can be larger than one Nostr event,

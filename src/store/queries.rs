@@ -458,6 +458,16 @@ impl<'a> Tx<'a> {
         Ok(blobs)
     }
 
+    /// Records a request until `expires`. False if it is already recorded.
+    pub fn remember_request(&self, id: &str, expires: u64, now: u64) -> Result<bool> {
+        self.tx
+            .execute("DELETE FROM requests WHERE expires < ?1", params![int(now)])?;
+        Ok(self.tx.execute(
+            "INSERT OR IGNORE INTO requests (id, expires) VALUES (?1, ?2)",
+            params![id, int(expires)],
+        )? > 0)
+    }
+
     pub fn audit(
         &self,
         at: u64,

@@ -39,6 +39,11 @@ use crate::model::*;
 use crate::store::{AuditEntry, MasterKey, NewNote, Store, Tx};
 use crate::validate::{normalize_description, validate_body, validate_box_name, validate_tag_name};
 
+/// How old a request that changes something may be, in seconds.
+pub const MAX_CHANGE_AGE: u64 = 600;
+/// How far ahead of the server a caller's clock may be, in seconds.
+const MAX_CLOCK_AHEAD: u64 = 120;
+
 /// Where the service gets the time.
 pub trait Clock: Send + Sync {
     /// Unix time in seconds.
@@ -196,6 +201,34 @@ impl Service {
     /// a box. A transport uses this to decide whether a key may act as itself.
     pub fn is_known(&self, who: &PublicKey) -> Result<bool> {
         Ok(self.admins.contains(who) || self.transaction(|tx| tx.has_any_role(who))?)
+    }
+
+    /// Lets a request that changes something through only once, and only
+    /// while it is fresh: a signed message can be kept and sent again by
+    /// anyone who saw it pass. `id` and `created_at` are those of the event
+    /// the caller signed. The record is kept in the database, so it outlives
+    /// a restart.
+    pub fn accept_change(&self, caller: &PublicKey, id: &str, created_at: u64) -> Result<()> {
+        // Strangers cannot change anything, so nothing is stored for them.
+        if !self.is_known(caller)? {
+            return Ok(());
+        }
+        let now = self.clock.now();
+        if created_at.saturating_add(MAX_CHANGE_AGE) < now
+            || created_at > now.saturating_add(MAX_CLOCK_AHEAD)
+        {
+            return Err(Error::Invalid(
+                "the request is too old or from the future; check the clock",
+            ));
+        }
+        let expires = created_at.saturating_add(MAX_CHANGE_AGE);
+        self.transaction(|tx| {
+            if tx.remember_request(id, expires, now)? {
+                Ok(())
+            } else {
+                Err(Error::Conflict("this request was already made"))
+            }
+        })
     }
 
     /// Applies the request rate limit. Strangers are not tracked, so they

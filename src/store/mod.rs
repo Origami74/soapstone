@@ -22,6 +22,15 @@ use crate::error::{Error, Result};
 const SCHEMA_VERSION: i64 = 1;
 const KEY_CHECK: &[u8] = b"soapstone";
 
+/// Changes already made, by the id of the signed event that asked. Created on
+/// every open, so databases made before it get it too.
+const REQUESTS: &str = "
+CREATE TABLE IF NOT EXISTS requests (
+    id TEXT PRIMARY KEY,
+    expires INTEGER NOT NULL
+);
+";
+
 const SCHEMA: &str = "
 CREATE TABLE meta (
     key TEXT PRIMARY KEY,
@@ -135,6 +144,7 @@ impl Store {
             SCHEMA_VERSION => {}
             _ => return Err(Error::internal("unknown database version")),
         }
+        tx.execute_batch(REQUESTS)?;
         let check: Option<Vec<u8>> = tx
             .query_row("SELECT value FROM meta WHERE key = 'key_check'", [], |r| {
                 r.get(0)
