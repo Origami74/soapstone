@@ -29,8 +29,7 @@ One test runs a real server against a local relay and needs
 
 ## Which branch
 
-Branch from the default branch and open your pull request against it. Before
-the first release, the work is on `build`.
+Branch from `main` and open your pull request against it.
 
 ## Reporting bugs
 
