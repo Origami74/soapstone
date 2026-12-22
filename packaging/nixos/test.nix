@@ -28,7 +28,9 @@ pkgs.testers.runNixOSTest {
     import re
 
     def npub(output):
-        return re.search(r"server: (npub1[0-9a-z]+)", output).group(1)
+        found = re.search(r"server: (npub1[0-9a-z]+)", output)
+        assert found, output
+        return found.group(1)
 
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("nostr-rs-relay.service")
