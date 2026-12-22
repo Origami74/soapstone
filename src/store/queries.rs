@@ -6,13 +6,16 @@ use crate::crypto::{self, BlobHash, KEY_LEN, NONCE_LEN, NoteKey};
 use crate::error::{Error, Result};
 use crate::model::{Acl, BlobRef, BoxInfo, Note, NoteSummary, Role, Roles, TagInfo};
 
+/// How the audit log names the local administrator.
+const LOCAL_ACTOR: &str = "local";
+
 /// One line of the audit log.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AuditEntry {
     /// When, Unix seconds.
     pub at: u64,
-    /// Who.
-    pub actor: PublicKey,
+    /// Who. `None` is the local administrator, on the server itself.
+    pub actor: Option<PublicKey>,
     /// What, such as `acl_add` or `note_delete`.
     pub action: String,
     /// What it was done to. Never holds keys or content.
@@ -463,9 +466,25 @@ impl<'a> Tx<'a> {
         box_name: &str,
         detail: &str,
     ) -> Result<()> {
+        self.audit_as(at, &actor.to_hex(), action, box_name, detail)
+    }
+
+    /// Like [`Self::audit`], for a change made on the server itself.
+    pub fn audit_local(&self, at: u64, action: &str, box_name: &str, detail: &str) -> Result<()> {
+        self.audit_as(at, LOCAL_ACTOR, action, box_name, detail)
+    }
+
+    fn audit_as(
+        &self,
+        at: u64,
+        actor: &str,
+        action: &str,
+        box_name: &str,
+        detail: &str,
+    ) -> Result<()> {
         self.tx.execute(
             "INSERT INTO audit (at, actor, action, box_name, detail) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![int(at), actor.to_hex(), action, box_name, detail],
+            params![int(at), actor, action, box_name, detail],
         )?;
         Ok(())
     }
@@ -479,7 +498,10 @@ impl<'a> Tx<'a> {
         while let Some(row) = rows.next()? {
             entries.push(AuditEntry {
                 at: uint(row, 0)?,
-                actor: pubkey(&row.get::<_, String>(1)?)?,
+                actor: match row.get::<_, String>(1)?.as_str() {
+                    LOCAL_ACTOR => None,
+                    hex => Some(pubkey(hex)?),
+                },
                 action: row.get(2)?,
                 detail: row.get(3)?,
             });

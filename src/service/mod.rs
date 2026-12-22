@@ -240,6 +240,33 @@ impl Service {
         })
     }
 
+    /// Creates a box from the server's own shell, to bootstrap the first
+    /// owner. Not a tool: whoever can call it can already read the database.
+    pub fn bootstrap_box(&self, name: &str, owners: &[PublicKey]) -> Result<()> {
+        validate_box_name(name)?;
+        let owners: HashSet<PublicKey> = owners.iter().copied().collect();
+        if owners.is_empty() {
+            return Err(Error::Invalid("a box needs at least one owner"));
+        }
+        if owners.len() > self.limits.max_acl_entries {
+            return Err(Error::Quota("too many owners"));
+        }
+        let now = self.clock.now();
+        self.transaction(|tx| {
+            if tx.box_id(name)?.is_some() {
+                return Err(Error::Conflict("a box with this name exists"));
+            }
+            let id = tx.insert_box(name, now)?;
+            tx.audit_local(now, "box_create", name, "")?;
+            for owner in &owners {
+                tx.acl_add(id, owner, Role::Owner)?;
+                let detail = format!("owner {}", owner.to_hex());
+                tx.audit_local(now, "acl_add", name, &detail)?;
+            }
+            Ok(())
+        })
+    }
+
     /// `tag_list`: the box's tags, for anyone with a role in it.
     pub fn tag_list(&self, caller: &PublicKey, request: BoxRef) -> Result<Vec<TagInfo>> {
         self.enter(caller)?;

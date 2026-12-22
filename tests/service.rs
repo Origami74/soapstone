@@ -507,7 +507,7 @@ async fn changes_are_logged_without_keys() {
             "acl_remove"
         ]
     );
-    assert_eq!(log[5].actor, f.owner);
+    assert_eq!(log[5].actor, Some(f.owner));
     assert_eq!(log[5].at, START + 5);
     assert!(log.iter().all(|e| !e.detail.contains(&body.key.to_hex())));
 }

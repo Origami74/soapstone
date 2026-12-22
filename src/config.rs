@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use nostr::PublicKey;
+use nostr::{PublicKey, RelayUrl};
 use serde::Deserialize;
 
 use crate::blob::parse_server;
@@ -91,6 +91,9 @@ pub enum ConfigError {
     /// A Blossom server is not a plain http or https URL.
     #[error("invalid Blossom server URL: {0}")]
     ServerUrl(String),
+    /// A relay is not a ws or wss URL.
+    #[error("invalid relay URL: {0}")]
+    RelayUrl(String),
 }
 
 /// The server's configuration file.
@@ -101,6 +104,17 @@ pub struct Config {
     pub database: PathBuf,
     /// Master key file, mode 0600.
     pub master_key_file: PathBuf,
+    /// Server secret key file (nsec or hex), mode 0600. Without it, the
+    /// systemd credential `server.key` is used.
+    #[serde(default)]
+    pub server_key_file: Option<PathBuf>,
+    /// Relays to serve on. Needed by `serve`.
+    #[serde(default)]
+    pub relays: Vec<String>,
+    /// Whether to publish ContextVM announcements and a relay list, to the
+    /// relays above only.
+    #[serde(default)]
+    pub announce: bool,
     /// Public keys (npub or hex) allowed to create boxes.
     #[serde(default, with = "npub::list")]
     pub admins: Vec<PublicKey>,
@@ -117,6 +131,9 @@ impl Config {
         let config: Self = serde_yaml_ng::from_str(yaml)?;
         for server in &config.blossom_servers {
             parse_server(server).map_err(|_| ConfigError::ServerUrl(server.clone()))?;
+        }
+        for relay in &config.relays {
+            RelayUrl::parse(relay).map_err(|_| ConfigError::RelayUrl(relay.clone()))?;
         }
         Ok(config)
     }

@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 
 use nostr::PublicKey;
 use nostr::nips::nip19::ToBech32;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::crypto::{BlobHash, NoteKey};
@@ -64,7 +65,9 @@ fn opt_npub<S: Serializer>(key: &Option<PublicKey>, s: S) -> Result<S::Ok, S::Er
 
 /// A role in a box. The roles are independent: a person can hold several.
 /// Only `Owner` includes the rights of the others.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     /// Manages the lists and tags, deletes any note, and can read and post.
@@ -95,7 +98,7 @@ impl Role {
 pub type Roles = BTreeSet<Role>;
 
 /// Arguments naming a box, for `tag_list` and `acl_get`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BoxRef {
     /// Box name.
@@ -104,13 +107,14 @@ pub struct BoxRef {
 }
 
 /// Arguments of `box_create`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BoxCreate {
     /// Name of the new box.
     pub name: String,
-    /// Its owners. The caller, if empty.
+    /// Its owners, as npub or hex. The caller, if empty.
     #[serde(default, with = "npub::list")]
+    #[schemars(with = "Vec<String>")]
     pub owners: Vec<PublicKey>,
 }
 
@@ -126,7 +130,7 @@ pub struct BoxInfo {
 }
 
 /// Arguments of `tag_describe`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TagDescribe {
     /// Box name.
@@ -155,17 +159,19 @@ pub struct TagInfo {
 }
 
 /// An encrypted blob and the key that opens it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BlobRef {
     /// SHA-256 of the encrypted blob.
+    #[schemars(with = "String")]
     pub sha256: BlobHash,
     /// Its key.
+    #[schemars(with = "String")]
     pub key: NoteKey,
 }
 
 /// Arguments of `note_post`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NotePost {
     /// Box name.
@@ -196,7 +202,7 @@ pub struct Posted {
 }
 
 /// Arguments of `note_list`.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NoteQuery {
     /// Box name.
@@ -248,7 +254,7 @@ pub struct NotePage {
 }
 
 /// Arguments of `note_get` and `note_delete`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NoteRef {
     /// Box name.
@@ -308,18 +314,19 @@ pub struct Acl {
 }
 
 /// One entry of a box's lists.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AclEntry {
-    /// Whose role.
+    /// Whose role, as npub or hex.
     #[serde(with = "npub")]
+    #[schemars(with = "String")]
     pub pubkey: PublicKey,
     /// Which role.
     pub role: Role,
 }
 
 /// Arguments of `acl_set`. Removals are applied first.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AclSet {
     /// Box name.

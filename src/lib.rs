@@ -8,6 +8,8 @@
 //! - [`service`]: the tools, with permissions and limits
 //! - [`model`]: their requests and responses
 //! - [`config`]: the server's configuration
+//! - [`server`]: the ContextVM server
+//! - [`keyfile`]: the server's secret key on disk
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -16,8 +18,10 @@ pub mod blob;
 pub mod config;
 pub mod crypto;
 pub mod error;
+pub mod keyfile;
 pub mod model;
 pub mod sanitize;
+pub mod server;
 pub mod service;
 pub mod store;
 pub mod validate;

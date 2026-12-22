@@ -113,6 +113,12 @@ fn configuration() {
     assert_eq!(config.admins, [who]);
     assert_eq!(config.limits.max_tags_per_note, 3);
     assert_eq!(config.limits.max_note_bytes, 256 * 1024);
+    assert!(!config.announce);
+    assert!(config.relays.is_empty());
+    let relays = format!("{yaml}relays: ['https://example.com']\n");
+    assert!(Config::from_yaml(&relays).is_err());
+    let inline = format!("{yaml}server_key: nsec1example\n");
+    assert!(Config::from_yaml(&inline).is_err());
 
     assert!(Config::from_yaml(&format!("{yaml}extra: 1\n")).is_err());
     for server in [
