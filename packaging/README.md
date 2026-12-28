@@ -9,9 +9,9 @@ The build needs a checkout of the ContextVM SDK with CEP-75 support, which is
 not in a release yet. Put it next to this repository, as `rs-sdk`, or point
 `SDK_DIR` at it. Both packages are built from the two checkouts as they are.
 
-For now the checkout is this repository's `sdk` branch, a temporary
-arrangement explained in the [README](../README.md):
-`git clone -b sdk https://github.com/Origami74/soapstone.git rs-sdk`.
+For now the checkout is the `cep-75-with-fixes` branch of [Origami74/rs-sdk](https://github.com/Origami74/rs-sdk),
+as explained in the [README](../README.md):
+`git clone -b cep-75-with-fixes https://github.com/Origami74/rs-sdk.git rs-sdk`.
 
 | Target | Result |
 |--------|--------|
