@@ -236,12 +236,13 @@ export function startApp(napplet, doc, win) {
       connect(next);
     }, 'primary');
     const node = h('div', { class: 'page' },
-      field('Server address', 'Ask whoever runs your Soapstone server.', address),
-      field('Server relays', 'One per line. Not needed with an nprofile.', relays),
-      field('Blossom servers', 'Optional: the server says which it uses. https only.', blossom),
-      field('Search relays', 'For finding people by name (NIP-50). What you type, and the keys of people shown, are sent to them.', search),
+      field('Server address', 'An nprofile is all you need. Ask whoever runs your Soapstone server.', address),
       h('p', { class: 'muted small' }, 'Nothing here is saved: you enter it each time.'),
-      save, status);
+      save, status,
+      h('details', {}, h('summary', {}, 'Advanced'),
+        field('Server relays', 'One per line. Only needed with an npub.', relays),
+        field('Blossom servers', 'The server says which it uses. https only.', blossom),
+        field('Search relays', 'For finding people by name (NIP-50). What you type, and the keys of people shown, are sent to them.', search)));
     if (stack.length) push('Settings', node, { settings: true });
     else reset('Settings', node, { settings: true });
   }
